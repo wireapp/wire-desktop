@@ -17,7 +17,6 @@
  *
  */
 
-import type {WallClock} from '@enormora/wall-clock/wall-clock';
 import {app, globalShortcut, Menu, MenuItemConstructorOptions} from 'electron';
 import {fake, replace, restore} from 'sinon';
 
@@ -78,7 +77,7 @@ describe('system menu shortcuts', () => {
     const buildMenu = fake();
     replace(Menu, 'buildFromTemplate', buildMenu as any);
 
-    createMenu(false, {currentDate: new Date()} as WallClock);
+    createMenu(false, async () => 'cancelled');
 
     const actualAccelerators = collectMenuAccelerators(buildMenu.firstCall.args[0] as MenuItemConstructorOptions[]);
     if (EnvironmentUtil.platform.IS_MAC_OS) {
@@ -99,7 +98,7 @@ describe('system menu locale', () => {
   function buildMenuTemplate(): MenuItemConstructorOptions[] {
     const buildMenu = fake();
     replace(Menu, 'buildFromTemplate', buildMenu as any);
-    createMenu(false, {currentDate: new Date()} as WallClock);
+    createMenu(false, async () => 'cancelled');
     const template = buildMenu.firstCall.args[0] as MenuItemConstructorOptions[];
     restore();
     return template;
@@ -119,7 +118,7 @@ describe('system menu locale', () => {
     const buildMenu = fake();
     replace(Menu, 'buildFromTemplate', buildMenu as any);
 
-    createMenu(false, {currentDate: new Date()} as WallClock);
+    createMenu(false, async () => 'cancelled');
 
     const template = buildMenu.firstCall.args[0] as MenuItemConstructorOptions[];
     const conversationMenu = findTopLevelMenu(template, de.menuConversation);
