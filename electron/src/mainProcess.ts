@@ -145,7 +145,6 @@ const customProtocolHandler = new CustomProtocolHandler();
 const argv = minimist(process.argv.slice(1));
 const fileBasedProxyConfig = settings.restore<string | undefined>(SettingsType.PROXY_SERVER_URL);
 
-const currentLocale = locale.getCurrent();
 const startHidden = Boolean(argv[config.ARGUMENT.STARTUP] || argv[config.ARGUMENT.HIDDEN]);
 const customDownloadPath = settings.restore<string | undefined>(SettingsType.DOWNLOAD_PATH);
 const appHomePath = (path: string) => `${app.getPath('home')}\\${path}`;
@@ -615,7 +614,7 @@ function getMainWindowUrl() {
   }
 
   const webappURL = createWebappUrlWithLoggingCompatibility(baseUrl);
-  webappURL.searchParams.set('hl', currentLocale);
+  webappURL.searchParams.set('hl', locale.getCurrent());
 
   if (customProtocolHandler.hashLocation) {
     webappURL.hash = customProtocolHandler.hashLocation;
@@ -1153,7 +1152,7 @@ class ElectronWrapperInit {
           if (enableSpellChecking) {
             try {
               const availableSpellCheckerLanguages = contents.session.availableSpellCheckerLanguages;
-              const foundLanguages = locale.supportedSpellCheckLanguages[currentLocale].filter(language =>
+              const foundLanguages = locale.supportedSpellCheckLanguages[locale.getCurrent()].filter(language =>
                 availableSpellCheckerLanguages.includes(language),
               );
               contents.session.setSpellCheckerLanguages(foundLanguages);

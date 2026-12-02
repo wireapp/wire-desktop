@@ -154,8 +154,13 @@ export const getCurrent = (): SupportedI18nLanguage => {
     const hasUserOverride =
       typeof savedOverride === 'boolean' ? savedOverride : Boolean(savedLocale && savedLocale !== systemLocale);
 
-    current = savedLocale && hasUserOverride ? parseLocale(savedLocale) : systemLocale;
-    return current;
+    const resolvedLocale = savedLocale && hasUserOverride ? parseLocale(savedLocale) : systemLocale;
+
+    // `app.getLocale()` is empty until the app is ready, so a locale resolved before that would wrongly fall back to English
+    if (app.isReady()) {
+      current = resolvedLocale;
+    }
+    return resolvedLocale;
   }
 
   // If there’s no override and the system locale changed, update the cache
