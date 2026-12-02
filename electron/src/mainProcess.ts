@@ -1151,8 +1151,9 @@ class ElectronWrapperInit {
 
           if (enableSpellChecking) {
             try {
+              const currentLocale = locale.getCurrent();
               const availableSpellCheckerLanguages = contents.session.availableSpellCheckerLanguages;
-              const foundLanguages = locale.supportedSpellCheckLanguages[locale.getCurrent()].filter(language =>
+              const foundLanguages = locale.supportedSpellCheckLanguages[currentLocale].filter(language =>
                 availableSpellCheckerLanguages.includes(language),
               );
               contents.session.setSpellCheckerLanguages(foundLanguages);

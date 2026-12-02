@@ -387,8 +387,6 @@ const changeLocale = async (language: locale.SupportedI18nLanguage): Promise<voi
   await showRestartMessageBox();
 };
 
-// All translated templates are created here instead of at module load, because the module is imported before the
-// app's `ready` event and the system locale isn't known until then.
 export function createMenu(isFullScreen: boolean, wallClock: WallClock): Menu {
   const helpTemplate = createHelpTemplate(wallClock);
   const windowTemplate = createWindowTemplate();

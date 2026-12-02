@@ -26,7 +26,6 @@ import {LOGIN_TIMEOUT} from '../poms/webapp/login.page';
 
 type MenuNode = {label: string; checked: boolean; type: string; submenu?: MenuNode[]};
 
-// Optional: directory to write screenshots of the menu and app to, e.g. for bug reports
 const screenshotDir = process.env.MENU_LOCALE_SCREENSHOT_DIR;
 
 const stripMnemonic = (label: string) => label.replace(/^&/, '');
@@ -82,7 +81,6 @@ test('The application menu follows a German system locale', async ({app, createT
     await test.step('Capture screenshots', async () => {
       await app.page.screenshot({path: path.join(screenshotDir, 'webapp.png')});
 
-      // Render the menu tree read from the main process into a separate window of the app
       const [menuPage] = await Promise.all([
         app.waitForEvent('window'),
         app.evaluate(({BrowserWindow}, html) => {
