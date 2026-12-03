@@ -70,6 +70,25 @@ describe('build-macos', () => {
       }
     });
 
+    it('leaves signing of internal builds to the Developer ID step', async () => {
+      const original = {...process.env};
+      try {
+        process.env.MACOS_CERTIFICATE_NAME_APPLICATION = generateUUID();
+        for (const environment of ['internal', 'production']) {
+          process.env.APP_ENV = environment;
+          const {packagerConfig} = await buildMacOSConfig(wireJsonPath, envFilePath);
+          assert.strictEqual(packagerConfig.osxSign === undefined, environment === 'internal');
+        }
+      } finally {
+        for (const key of Object.keys(process.env)) {
+          if (!(key in original)) {
+            delete process.env[key];
+          }
+        }
+        Object.assign(process.env, original);
+      }
+    });
+
     it('honors environment variables', async () => {
       const bundleId = generateUUID();
       const certNameApplication = generateUUID();
