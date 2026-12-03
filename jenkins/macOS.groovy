@@ -22,7 +22,7 @@ node("macos") {
     env.APP_NAME_SHORT = 'WireGov'
     env.MACOS_BUNDLE_ID = 'com.wearezeta.zclient.mac'
   } else if (!production && !custom) {
-    env.APP_ENV = 'internal'
+    error('Internal macOS builds moved to the GitHub Actions workflow "Build macOS Internal".')
   }
 
   stage('Checkout & Clean') {
@@ -62,13 +62,6 @@ node("macos") {
 
           echo 'Checking for private Apple APIs ...'
           privateAPIResult = sh script: 'bin/macos-check_private_apis.sh "wrap/build/WireGov-mas-universal/WireGov.app"', returnStdout: true
-          echo privateAPIResult
-        } else {
-          // internal
-          sh 'yarn build:macos:internal'
-
-          echo 'Checking for private Apple APIs ...'
-          privateAPIResult = sh script: 'bin/macos-check_private_apis.sh "wrap/build/WireInternal-mas-universal/WireInternal.app"', returnStdout: true
           echo privateAPIResult
         }
       }
