@@ -17,7 +17,7 @@
  *
  */
 
-import {flatAsync as buildPkg} from '@electron/osx-sign';
+import {flatAsync as buildPkg, signAsync as signApp} from '@electron/osx-sign';
 import electronPackager, {ArchOption} from 'electron-packager';
 import fs from 'fs-extra';
 import globby from 'globby';
@@ -126,7 +126,8 @@ export async function buildMacOSConfig(
     };
   }
 
-  if (!signManually) {
+  // Internal builds are signed with Developer ID after the fuses are flipped.
+  if (!signManually && commonConfig.environment !== 'internal') {
     if (macOSConfig.certNameApplication) {
       packagerConfig.osxSign = {
         optionsForFile: () => ({
@@ -180,7 +181,11 @@ export async function buildMacOSWrapper(
     const appFile = path.join(buildDir, `${commonConfig.name}.app`);
     await flipElectronFuses(appFile);
 
-    if (macOSConfig.certNameInstaller) {
+    if (commonConfig.environment === 'internal') {
+      if (macOSConfig.certNameApplication) {
+        await signDeveloperIdApp(appFile, macOSConfig.certNameApplication);
+      }
+    } else if (macOSConfig.certNameInstaller) {
       await fs.ensureDir(commonConfig.distDir);
       const pkgFile = path.join(commonConfig.distDir, `${commonConfig.name}.pkg`);
 
@@ -203,6 +208,21 @@ export async function buildMacOSWrapper(
   } finally {
     await restoreFiles(backup);
   }
+}
+
+async function signDeveloperIdApp(appFile: string, identity: string): Promise<void> {
+  await signApp({
+    app: appFile,
+    identity,
+    optionsForFile: filePath => {
+      const entitlements = filePath === appFile ? 'developer-id-parent.plist' : 'developer-id-child.plist';
+      return {entitlements: path.join(mainDir, 'bin/build-tools', entitlements)};
+    },
+    platform: 'darwin',
+    // Automatically added entitlements would require a provisioning profile.
+    preAutoEntitlements: false,
+    preEmbedProvisioningProfile: false,
+  });
 }
 
 export async function manualMacOSSign(

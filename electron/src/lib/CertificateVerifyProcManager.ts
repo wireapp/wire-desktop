@@ -62,19 +62,21 @@ class CertificateVerifyProcManager {
 
   private static readonly dialogUnlockTimeout = 6000;
 
-  private static readonly LOCALE = {
-    RETRY: getText('certificateVerifyProcManagerRetry'),
-    SHOW_DETAILS: getText('certificateVerifyProcManagerShowDetails'),
-    SHOW_DETAILS_GO_BACK: getText('certificateVerifyProcManagerShowDetailsGoBack'),
-    SHOW_DETAILS_SAVE_CERTIFICATE: getText('certificateVerifyProcManagerShowDetailsSaveCertificate'),
-    SHOW_DETAILS_TEXT_CHROMIUM: getText('certificateVerifyProcManagerShowDetailsTextChromium'),
-    SHOW_DETAILS_TEXT_PINNING: getText('certificateVerifyProcManagerShowDetailsTextPinning'),
-    SHOW_DETAILS_TITLE: getText('certificateVerifyProcManagerShowDetailsTitle'),
-    WARNING_BYPASS: getText('certificateVerifyProcManagerWarningBypass'),
-    WARNING_TEXT_CHROMIUM: getText('certificateVerifyProcManagerWarningTextChromium'),
-    WARNING_TEXT_PINNING: getText('certificateVerifyProcManagerWarningTextPinning'),
-    WARNING_TITLE: getText('certificateVerifyProcManagerWarningTitle'),
-  };
+  private static get LOCALE() {
+    return {
+      RETRY: getText('certificateVerifyProcManagerRetry'),
+      SHOW_DETAILS: getText('certificateVerifyProcManagerShowDetails'),
+      SHOW_DETAILS_GO_BACK: getText('certificateVerifyProcManagerShowDetailsGoBack'),
+      SHOW_DETAILS_SAVE_CERTIFICATE: getText('certificateVerifyProcManagerShowDetailsSaveCertificate'),
+      SHOW_DETAILS_TEXT_CHROMIUM: getText('certificateVerifyProcManagerShowDetailsTextChromium'),
+      SHOW_DETAILS_TEXT_PINNING: getText('certificateVerifyProcManagerShowDetailsTextPinning'),
+      SHOW_DETAILS_TITLE: getText('certificateVerifyProcManagerShowDetailsTitle'),
+      WARNING_BYPASS: getText('certificateVerifyProcManagerWarningBypass'),
+      WARNING_TEXT_CHROMIUM: getText('certificateVerifyProcManagerWarningTextChromium'),
+      WARNING_TEXT_PINNING: getText('certificateVerifyProcManagerWarningTextPinning'),
+      WARNING_TITLE: getText('certificateVerifyProcManagerWarningTitle'),
+    };
+  }
 
   private static async displayCertificateDetails(
     hostname: string,
