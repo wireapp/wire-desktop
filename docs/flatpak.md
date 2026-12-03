@@ -139,6 +139,14 @@ that too, attests the bundle, and deploys Pages. The deploy fails if the
 assembled site would exceed 900 MB, and a final step fetches the deployed
 repository back and verifies its version and summary signature.
 
+The Pages deploy tolerates a known GitHub artifact-lookup race
+(`actions/deploy-pages#451`): the artifact is named per workflow attempt, so a
+job re-run cannot collide with the copy its previous attempt left behind, and
+the deploy is retried once after a minute if the metadata listing has not caught
+up yet. A failure that survives the retry still fails the job, and the final
+verification step still refuses to report success unless the published
+repository serves the resolved version and fingerprint.
+
 ## CI
 
 `.github/workflows/flatpak.yml` runs:
