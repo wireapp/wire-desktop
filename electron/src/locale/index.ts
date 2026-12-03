@@ -143,27 +143,9 @@ export const SUPPORTED_LANGUAGES = {
   zh: '简体中文',
 };
 
-let current: SupportedI18nLanguage | undefined;
-
 export const getCurrent = (): SupportedI18nLanguage => {
-  const systemLocale = getSystemLocale();
-
-  if (!current) {
-    const savedLocale = settings.restore<SupportedI18nLanguage | undefined>(SettingsType.LOCALE);
-    const savedOverride = settings.restore<boolean | undefined>(SettingsType.LOCALE_OVERRIDE);
-    const hasUserOverride =
-      typeof savedOverride === 'boolean' ? savedOverride : Boolean(savedLocale && savedLocale !== systemLocale);
-
-    current = savedLocale && hasUserOverride ? parseLocale(savedLocale) : systemLocale;
-    return current;
-  }
-
-  // If there’s no override and the system locale changed, update the cache
-  const hasOverride = settings.restore<boolean | undefined>(SettingsType.LOCALE_OVERRIDE) === true;
-  if (!hasOverride && current !== systemLocale) {
-    current = systemLocale;
-  }
-  return current;
+  const savedLocale = settings.restore<SupportedI18nLanguage | undefined>(SettingsType.LOCALE);
+  return savedLocale ? parseLocale(savedLocale) : getSystemLocale();
 };
 
 const customReplacements: Record<string, string> = {
@@ -193,16 +175,11 @@ export const getText = (
 };
 
 export const setLocale = (locale: string): void => {
-  current = parseLocale(locale);
+  const chosenLocale = parseLocale(locale);
 
-  const systemLocale = getSystemLocale();
-  const isOverride = current !== systemLocale;
-
-  if (isOverride) {
-    settings.save(SettingsType.LOCALE_OVERRIDE, true);
-    settings.save(SettingsType.LOCALE, current);
-  } else {
-    settings.delete(SettingsType.LOCALE_OVERRIDE);
+  if (chosenLocale === getSystemLocale()) {
     settings.delete(SettingsType.LOCALE);
+  } else {
+    settings.save(SettingsType.LOCALE, chosenLocale);
   }
 };

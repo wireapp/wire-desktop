@@ -62,30 +62,30 @@ const createLanguageSubmenu = (): MenuItemConstructorOptions[] => {
   );
 };
 
-const localeTemplate: MenuItemConstructorOptions = {
+const createLocaleTemplate = (): MenuItemConstructorOptions => ({
   label: locale.getText('menuLocale'),
   submenu: createLanguageSubmenu(),
-};
+});
 
-const aboutTemplate: MenuItemConstructorOptions = {
+const createAboutTemplate = (): MenuItemConstructorOptions => ({
   click: () => ipcMain.emit(EVENT_TYPE.ABOUT.SHOW),
   label: locale.getText('menuAbout'),
-};
+});
 
-const signOutTemplate: MenuItemConstructorOptions = {
+const createSignOutTemplate = (): MenuItemConstructorOptions => ({
   click: (_menuItem, baseWindow) =>
     sendToWebContents(baseWindow, EVENT_TYPE.UI.SYSTEM_MENU, EVENT_TYPE.ACTION.SIGN_OUT),
   label: locale.getText('menuSignOut'),
-};
+});
 
-const spellingTemplate: MenuItemConstructorOptions = {
+const createSpellingTemplate = (): MenuItemConstructorOptions => ({
   checked: settings.restore(SettingsType.ENABLE_SPELL_CHECKING, true),
   click: () => toggleSpellChecking(),
   label: locale.getText('menuEnableSpellChecking'),
   type: 'checkbox',
-};
+});
 
-const conversationTemplate: MenuItemConstructorOptions = {
+const createConversationTemplate = (): MenuItemConstructorOptions => ({
   label: `&${locale.getText('menuConversation')}`,
   submenu: [
     {
@@ -142,7 +142,7 @@ const conversationTemplate: MenuItemConstructorOptions = {
       label: locale.getText('menuDelete'),
     },
   ],
-};
+});
 
 const showWireTemplate: MenuItemConstructorOptions = {
   accelerator: 'Alt+CmdOrCtrl+1',
@@ -150,14 +150,14 @@ const showWireTemplate: MenuItemConstructorOptions = {
   label: `&${config.name}`,
 };
 
-const toggleMenuTemplate: MenuItemConstructorOptions = {
+const createToggleMenuTemplate = (): MenuItemConstructorOptions => ({
   checked: settings.restore(SettingsType.SHOW_MENU_BAR, true),
   click: () => toggleMenuBar(),
   label: locale.getText('menuShowHide'),
   type: 'checkbox',
-};
+});
 
-const toggleFullScreenTemplate: MenuItemConstructorOptions = {
+const createToggleFullScreenTemplate = (): MenuItemConstructorOptions => ({
   accelerator: EnvironmentUtil.platform.IS_MAC_OS ? 'Alt+Command+F' : 'F11',
   click: () => {
     const mainBrowserWindow = WindowManager.getPrimaryWindow();
@@ -168,9 +168,9 @@ const toggleFullScreenTemplate: MenuItemConstructorOptions = {
   },
   label: locale.getText('menuFullScreen'),
   type: 'checkbox',
-};
+});
 
-const toggleAutoLaunchTemplate: MenuItemConstructorOptions = {
+const createToggleAutoLaunchTemplate = (): MenuItemConstructorOptions => ({
   checked: settings.restore(SettingsType.AUTO_LAUNCH, false),
   click: () => {
     const shouldAutoLaunch = !settings.restore(SettingsType.AUTO_LAUNCH);
@@ -179,9 +179,9 @@ const toggleAutoLaunchTemplate: MenuItemConstructorOptions = {
   },
   label: locale.getText('menuStartup'),
   type: 'checkbox',
-};
+});
 
-const editTemplate: MenuItemConstructorOptions = {
+const createEditTemplate = (): MenuItemConstructorOptions => ({
   label: `&${locale.getText('menuEdit')}`,
   submenu: [
     {
@@ -217,9 +217,9 @@ const editTemplate: MenuItemConstructorOptions = {
       label: locale.getText('menuSelectAll'),
     },
   ],
-};
+});
 
-const windowTemplate: MenuItemConstructorOptions = {
+const createWindowTemplate = (): MenuItemConstructorOptions => ({
   label: `&${locale.getText('menuWindow')}`,
   role: 'window',
   submenu: [
@@ -245,7 +245,7 @@ const windowTemplate: MenuItemConstructorOptions = {
       label: locale.getText('menuPreviousConversation'),
     },
   ],
-};
+});
 
 function createDownloadLogsTemplate(wallClock: WallClock): MenuItemConstructorOptions {
   return {
@@ -289,10 +289,10 @@ function createHelpTemplate(wallClock: WallClock): MenuItemConstructorOptions {
   };
 }
 
-const darwinTemplate: MenuItemConstructorOptions = {
+const createDarwinTemplate = (): MenuItemConstructorOptions => ({
   label: `&${config.name}`,
   submenu: [
-    aboutTemplate,
+    createAboutTemplate(),
     separatorTemplate,
     {
       accelerator: 'Command+,',
@@ -301,7 +301,7 @@ const darwinTemplate: MenuItemConstructorOptions = {
       label: locale.getText('menuPreferences'),
     },
     separatorTemplate,
-    localeTemplate,
+    createLocaleTemplate(),
     {
       label: locale.getText('menuServices'),
       role: 'services',
@@ -321,18 +321,18 @@ const darwinTemplate: MenuItemConstructorOptions = {
       role: 'unhide',
     },
     separatorTemplate,
-    spellingTemplate,
+    createSpellingTemplate(),
     separatorTemplate,
-    signOutTemplate,
+    createSignOutTemplate(),
     {
       accelerator: 'Command+Q',
       click: () => lifecycle.quit(),
       label: locale.getText('menuQuit'),
     },
   ],
-};
+});
 
-const win32Template: MenuItemConstructorOptions = {
+const createWin32Template = (): MenuItemConstructorOptions => ({
   label: `&${config.name}`,
   submenu: [
     {
@@ -341,19 +341,19 @@ const win32Template: MenuItemConstructorOptions = {
         sendToWebContents(baseWindow, EVENT_TYPE.UI.SYSTEM_MENU, EVENT_TYPE.PREFERENCES.SHOW),
       label: locale.getText('menuSettings'),
     },
-    localeTemplate,
-    toggleAutoLaunchTemplate,
+    createLocaleTemplate(),
+    createToggleAutoLaunchTemplate(),
     separatorTemplate,
-    spellingTemplate,
+    createSpellingTemplate(),
     separatorTemplate,
-    signOutTemplate,
+    createSignOutTemplate(),
     {
       accelerator: 'Alt+F4',
       click: () => lifecycle.quit(),
       label: locale.getText('menuQuit'),
     },
   ],
-};
+});
 
 const processMenu = (template: Iterable<MenuItemConstructorOptions>, language: locale.SupportedI18nLanguage): void => {
   for (const item of template) {
@@ -389,27 +389,29 @@ const changeLocale = async (language: locale.SupportedI18nLanguage): Promise<voi
 
 export function createMenu(isFullScreen: boolean, wallClock: WallClock): Menu {
   const helpTemplate = createHelpTemplate(wallClock);
-  const menuTemplate = [conversationTemplate, editTemplate, windowTemplate, helpTemplate];
+  const windowTemplate = createWindowTemplate();
+  const menuTemplate = [createConversationTemplate(), createEditTemplate(), windowTemplate, helpTemplate];
 
   if (EnvironmentUtil.platform.IS_MAC_OS) {
-    menuTemplate.unshift(darwinTemplate);
+    menuTemplate.unshift(createDarwinTemplate());
+    const toggleFullScreenTemplate = createToggleFullScreenTemplate();
+    toggleFullScreenTemplate.checked = isFullScreen;
     if (Array.isArray(windowTemplate.submenu)) {
       windowTemplate.submenu.push(separatorTemplate, showWireTemplate, separatorTemplate, toggleFullScreenTemplate);
     }
-    toggleFullScreenTemplate.checked = isFullScreen;
   }
 
   if (EnvironmentUtil.platform.IS_WINDOWS) {
-    menuTemplate.unshift(win32Template);
+    menuTemplate.unshift(createWin32Template());
     windowTemplate.label = locale.getText('menuView');
     if (Array.isArray(windowTemplate.submenu)) {
-      windowTemplate.submenu.unshift(toggleMenuTemplate, separatorTemplate);
+      windowTemplate.submenu.unshift(createToggleMenuTemplate(), separatorTemplate);
     }
   }
 
   if (!EnvironmentUtil.platform.IS_MAC_OS) {
     if (Array.isArray(helpTemplate.submenu)) {
-      helpTemplate.submenu.push(separatorTemplate, aboutTemplate);
+      helpTemplate.submenu.push(separatorTemplate, createAboutTemplate());
     }
   }
 
