@@ -65,7 +65,7 @@ describe('Windows Internal artifacts', () => {
   it('rejects an incomplete installer set and reports each missing file', () => {
     const availableArtifactFileNames = ['WireInternal-Setup.exe', 'RELEASES'];
     const incompleteInstallerSetOptions = {availableArtifactFileNames, expectedVersion: '3.47.3281'};
-    const selectIncompleteInstallerSet = () => {
+    const selectIncompleteInstallerSet = (): string[] => {
       return selectWindowsInternalArtifactFileNames(incompleteInstallerSetOptions);
     };
     const expectedMissingFilesMessage =
@@ -76,7 +76,7 @@ describe('Windows Internal artifacts', () => {
 
   it('rejects a version that cannot be used to select the matching MSI and Squirrel package', () => {
     const internalAppVersionOptions = {availableArtifactFileNames: [], expectedVersion: '3.47.3281-internal'};
-    const selectWithInternalAppVersion = () => {
+    const selectWithInternalAppVersion = (): string[] => {
       return selectWindowsInternalArtifactFileNames(internalAppVersionOptions);
     };
 

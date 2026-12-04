@@ -19,7 +19,7 @@
 
 import assert from 'node:assert';
 
-import {calculateInternalBuildVersion} from './internal-build-version';
+import {calculateInternalBuildVersion, type InternalBuildVersion} from './internal-build-version';
 
 describe('Internal build version', () => {
   it('combines the configured offset and workflow run number', () => {
@@ -68,29 +68,65 @@ describe('Internal build version', () => {
     assert.deepStrictEqual(actualInternalBuildVersion, expectedInternalBuildVersion);
   });
 
-  it('rejects Windows MSI versions outside the supported major, minor and build bounds', () => {
-    const invalidWindowsMsiBaseVersions = ['256.1.0', '1.256.0', '3.47.1'];
-    for (const baseVersion of invalidWindowsMsiBaseVersions) {
+  type InvalidWindowsMsiBaseVersionCase = {
+    baseVersion: string;
+    expectedErrorMessage: RegExp;
+  };
+
+  function createInvalidWindowsMsiBaseVersionTest(
+    invalidBaseVersionCase: InvalidWindowsMsiBaseVersionCase,
+  ): () => void {
+    const {baseVersion, expectedErrorMessage} = invalidBaseVersionCase;
+
+    return () => {
       const invalidWindowsMsiBaseVersionOptions = {
         baseVersion,
         buildNumberOffset: '5000',
         requireWindowsMsiVersion: true,
         workflowRunNumber: '5',
       };
-      const calculateWithInvalidWindowsMsiBaseVersion = () => {
+      const calculateWithInvalidWindowsMsiBaseVersion = (): InternalBuildVersion => {
         return calculateInternalBuildVersion(invalidWindowsMsiBaseVersionOptions);
       };
 
-      assert.throws(calculateWithInvalidWindowsMsiBaseVersion, /Windows MSI/);
-    }
+      assert.throws(calculateWithInvalidWindowsMsiBaseVersion, expectedErrorMessage);
+    };
+  }
 
+  const windowsMsiComponentLimitMessage = /Windows MSI major and minor versions must not exceed 255/;
+
+  it(
+    'rejects 256.1.0 as a Windows MSI base version',
+    createInvalidWindowsMsiBaseVersionTest({
+      baseVersion: '256.1.0',
+      expectedErrorMessage: windowsMsiComponentLimitMessage,
+    }),
+  );
+
+  it(
+    'rejects 1.256.0 as a Windows MSI base version',
+    createInvalidWindowsMsiBaseVersionTest({
+      baseVersion: '1.256.0',
+      expectedErrorMessage: windowsMsiComponentLimitMessage,
+    }),
+  );
+
+  it(
+    'rejects 3.47.1 as a Windows MSI base version',
+    createInvalidWindowsMsiBaseVersionTest({
+      baseVersion: '3.47.1',
+      expectedErrorMessage: /Windows MSI builds require an electron\/wire\.json version in major\.minor\.0 format/,
+    }),
+  );
+
+  it('rejects a Windows MSI build number greater than 65535', () => {
     const excessiveWindowsMsiBuildNumberOptions = {
       baseVersion: '3.47.0',
       buildNumberOffset: '65535',
       requireWindowsMsiVersion: true,
       workflowRunNumber: '1',
     };
-    const calculateWithExcessiveWindowsMsiBuildNumber = () => {
+    const calculateWithExcessiveWindowsMsiBuildNumber = (): InternalBuildVersion => {
       return calculateInternalBuildVersion(excessiveWindowsMsiBuildNumberOptions);
     };
 
@@ -103,7 +139,7 @@ describe('Internal build version', () => {
       buildNumberOffset: '',
       workflowRunNumber: '5',
     };
-    const calculateWithMissingBuildNumberOffset = () => {
+    const calculateWithMissingBuildNumberOffset = (): InternalBuildVersion => {
       return calculateInternalBuildVersion(missingBuildNumberOffsetOptions);
     };
 
@@ -116,7 +152,7 @@ describe('Internal build version', () => {
       buildNumberOffset: '5000',
       workflowRunNumber: '5',
     };
-    const calculateWithMalformedBaseVersion = () => {
+    const calculateWithMalformedBaseVersion = (): InternalBuildVersion => {
       return calculateInternalBuildVersion(malformedBaseVersionOptions);
     };
 
@@ -129,7 +165,7 @@ describe('Internal build version', () => {
       buildNumberOffset: '9007199254740991',
       workflowRunNumber: '5',
     };
-    const calculateWithExcessiveBuildNumber = () => {
+    const calculateWithExcessiveBuildNumber = (): InternalBuildVersion => {
       return calculateInternalBuildVersion(excessiveBuildNumberOptions);
     };
 
