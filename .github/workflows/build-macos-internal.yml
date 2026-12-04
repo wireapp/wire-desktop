@@ -32,6 +32,13 @@ jobs:
       - name: Install dependencies
         run: npm clean-install
 
+      - name: Set build version
+        id: set_build_version
+        env:
+          BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
+          BUILD_NUMBER_OFFSET_VARIABLE_NAME: MACOS_INTERNAL_BUILD_NUMBER_OFFSET
+        run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/set-internal-build-version.ts
+
       - name: Import signing certificate
         env:
           CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
@@ -53,11 +60,8 @@ jobs:
       - name: Build and sign
         id: build
         env:
-          # The offset keeps version numbers above the last known Jenkins build (3217).
-          BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
           MACOS_CERTIFICATE_NAME_APPLICATION: 'Developer ID Application'
         run: |
-          export BUILD_NUMBER=$((${BUILD_NUMBER_OFFSET:?must be set} + GITHUB_RUN_NUMBER))
           npm run build:macos:internal
 
           shopt -s nullglob
@@ -105,6 +109,20 @@ jobs:
           path: wrap/dist/WireInternal.zip
           retention-days: 90
           if-no-files-found: error
+
+      - name: Write build summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload_artifact.outputs.artifact-url }}
+          BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
+          BUILD_NUMBER: ${{ steps.set_build_version.outputs.build_number }}
+          WORKFLOW_RUN_NUMBER: ${{ github.run_number }}
+          WIRE_INTERNAL_PACKAGED_VERSION: ${{ steps.set_build_version.outputs.packaged_version }}
+        run: |
+          echo "## WireInternal macOS ${WIRE_INTERNAL_PACKAGED_VERSION}" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Build number: ${BUILD_NUMBER_OFFSET} + ${WORKFLOW_RUN_NUMBER} = ${BUILD_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "[Download the macOS app](${ARTIFACT_URL})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove signing credentials
         if: always()
