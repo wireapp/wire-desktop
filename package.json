@@ -224,7 +224,7 @@
     "translate:upload": "ts-node -P tsconfig.bin.json ./bin/translations_upload.ts",
     "translate:download": "ts-node -P tsconfig.bin.json ./bin/translations_download.ts"
   },
-  "version": "3.46.0",
+  "version": "3.47.0",
   "engines": {
     "node": ">=26.12.1",
     "npm": ">=11.20.0 <12"
