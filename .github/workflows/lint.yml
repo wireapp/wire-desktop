@@ -23,11 +23,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: '.node-version'
-          cache: 'yarn'
+          node-version-file: '.nvmrc'
+          cache: 'npm'
 
       - name: Install JS dependencies
-        run: yarn --immutable
+        run: npm clean-install
 
       - name: Lint
-        run: yarn lint
+        run: npm run lint

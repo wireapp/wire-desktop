@@ -8,7 +8,7 @@ node("macos") {
   def custom = params.CUSTOM
   def wireGov = params.WIRE_GOV
   def skipNotarization = params.containsKey('SKIP_NOTARIZATION') ? params.SKIP_NOTARIZATION : true  
-  def NODE = tool name: 'node-v23.0.0', type: 'nodejs'
+  def NODE = tool name: 'node-v26.14.0', type: 'nodejs'
   def privateAPIResult = ''
 
   def jenkinsbot_secret = ''
@@ -45,20 +45,19 @@ node("macos") {
       withEnv(["PATH+NODE=${NODE}/bin"]) {
         sh 'node -v'
         sh 'npm -v'
-        sh 'npm install -g yarn'
-        sh 'yarn'
+        sh 'npm clean-install'
         if (production) {
           withCredentials([string(credentialsId: 'APPLE_EXPORT_COMPLIANCE_CODE', variable: 'APPLE_EXPORT_COMPLIANCE_CODE')]) {
-            sh 'yarn build:macos'
+            sh 'npm run build:macos'
           }
 
           echo 'Checking for private Apple APIs ...'
           privateAPIResult = sh script: 'bin/macos-check_private_apis.sh "wrap/build/Wire-mas-universal/Wire.app"', returnStdout: true
           echo privateAPIResult
         } else if (custom) {
-          sh 'yarn build:macos'
+          sh 'npm run build:macos'
         } else if (wireGov) {
-          sh 'yarn build:macos:wire-gov'
+          sh 'npm run build:macos:wire-gov'
 
           echo 'Checking for private Apple APIs ...'
           privateAPIResult = sh script: 'bin/macos-check_private_apis.sh "wrap/build/WireGov-mas-universal/WireGov.app"', returnStdout: true

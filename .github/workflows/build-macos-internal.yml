@@ -25,10 +25,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          node-version-file: '.node-version'
+          node-version-file: '.nvmrc'
 
       - name: Install dependencies
-        run: yarn --immutable
+        run: npm clean-install
 
       - name: Import signing certificate
         env:
@@ -55,7 +55,7 @@ jobs:
           MACOS_CERTIFICATE_NAME_APPLICATION: 'Developer ID Application'
         run: |
           export BUILD_NUMBER=$((${BUILD_NUMBER_OFFSET:?must be set} + GITHUB_RUN_NUMBER))
-          yarn build:macos:internal
+          npm run build:macos:internal
 
       - name: Notarize, staple and verify
         env:

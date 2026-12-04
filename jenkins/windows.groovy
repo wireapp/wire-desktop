@@ -8,7 +8,7 @@ node('windows') {
   def production = params.PRODUCTION
   def custom = params.CUSTOM
   def wireGov = params.WIRE_GOV
-  def NODE = tool name: 'node-v23.0.0', type: 'nodejs'
+  def NODE = tool name: 'node-v26.14.0', type: 'nodejs'
 
   def jenkinsbot_secret = ''
 
@@ -39,14 +39,13 @@ node('windows') {
       withEnv(["PATH+NODE=${NODE}", 'npm_config_target_arch=x64']) {
         bat 'node -v'
         bat 'npm -v'
-        bat 'npm install -g yarn'
-        bat 'yarn'
+        bat 'npm clean-install'
         if (production) {
-          bat 'yarn build:win'
+          bat 'npm run build:win'
         } else if (wireGov) {
-          bat 'yarn build:win:wire-gov'
+          bat 'npm run build:win:wire-gov'
         } else {
-          bat 'yarn build:win:internal'
+          bat 'npm run build:win:internal'
         }
       }
     } catch (e) {
@@ -84,9 +83,9 @@ node('windows') {
         // Build the MSI before Squirrel injects its updater into the application directory. Squirrel keeps its
         // established signing path for production and custom builds.
         if (production || custom) {
-          bat 'yarn build:win:installers'
+          bat 'npm run build:win:installers'
         } else {
-          bat 'yarn build:win:installers:manual'
+          bat 'npm run build:win:installers:manual'
         }
         bat 'if not exist "wrap\\dist\\*-Setup.exe" (echo Missing Squirrel Setup executable & exit /b 1)'
         bat 'if not exist "wrap\\dist\\*-full.nupkg" (echo Missing Squirrel package & exit /b 1)'
@@ -143,7 +142,7 @@ node('windows') {
     try {
       withEnv(["PATH+NODE=${NODE}"]) {
         // Copy the already signed and verified x64 MSI so the alias keeps the same bytes and Authenticode signature.
-        bat "yarn ts-node -P tsconfig.bin.json ./bin/build-tools/build-cli.ts windows-msi-alias --expected-version ${version}"
+        bat "npx ts-node -P tsconfig.bin.json ./bin/build-tools/build-cli.ts windows-msi-alias --expected-version ${version}"
         bat 'if not exist "wrap\\dist\\*-Setup.msi" (echo Missing generic MSI Setup alias & exit /b 1)'
         if (production || wireGov) {
           bat 'for %%f in ("wrap\\dist\\*-Setup.msi") do (signtool.exe verify /v /pa /all /tw "%%~ff" || exit /b 1)'

@@ -30,18 +30,26 @@ describe('Jenkins Squirrel packaging', () => {
   it('builds a clean MSI before Squirrel mutates the application directory', () => {
     assert.strictEqual(
       packageJson.scripts['build:win:installers'],
-      'rimraf wrap/dist && yarn build:win:msi:package -m && yarn build:win:installer:package',
+      'rimraf wrap/dist && npm run build:win:msi:package -- -m && npm run build:win:installer:package',
     );
     assert.strictEqual(
       packageJson.scripts['build:win:installers:manual'],
-      'rimraf wrap/dist && yarn build:win:msi:package -m && yarn build:win:installer:package -m',
+      'rimraf wrap/dist && npm run build:win:msi:package -- -m && npm run build:win:installer:package -- -m',
+    );
+    assert.strictEqual(
+      packageJson.scripts['build:win:installer'],
+      'rimraf wrap/dist && npm run build:win:installer:package --',
+    );
+    assert.strictEqual(
+      packageJson.scripts['build:win:msi'],
+      'rimraf wrap/dist && npm run build:win:msi:package --',
     );
     const signApplicationStage = windowsPipeline.indexOf("stage('Sign application')");
     const buildInstallersStage = windowsPipeline.indexOf("stage('Build installers')");
     assert.ok(signApplicationStage >= 0 && signApplicationStage < buildInstallersStage);
     assert.match(
       windowsPipeline,
-      /if \(production \|\| custom\) \{\s+bat 'yarn build:win:installers'\s+\} else \{\s+bat 'yarn build:win:installers:manual'/,
+      /if \(production \|\| custom\) \{\s+bat 'npm run build:win:installers'\s+\} else \{\s+bat 'npm run build:win:installers:manual'/,
     );
   });
 

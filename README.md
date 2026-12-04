@@ -22,29 +22,28 @@ Wire Desktop supports macOS and Windows. It wraps the [wire-webapp](https://gith
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) matching the version defined in `.node-version`
-- Npm
+- [Node.js](https://nodejs.org/) 26.14.0 as pinned in `.nvmrc`
+- npm 11.21.3 as pinned in `package.json`
 - Git
-- Yarn (install it using the [official instructions](https://yarnpkg.com/lang/en/docs/install/))
 
 ### Clone and install dependencies
 
 ```shell
 git clone https://github.com/wireapp/wire-desktop.git
 cd wire-desktop
-yarn
+npm clean-install
 ```
 
 ### Start
 
 ```shell
-yarn start
+npm start
 ```
 
 ### Test
 
 ```shell
-yarn test
+npm test
 ```
 
 ### Managed device configuration (MDM)
@@ -104,17 +103,17 @@ sudo defaults write "/Library/Managed Preferences/com.wearezeta.zclient.mac.plis
 
 ```shell
 # Build for macOS
-yarn build:macos
+npm run build:macos
 
 # Build for Windows
-yarn build:win
+npm run build:win
 ```
 
 On macOS, desktop SSO uses `ASWebAuthenticationSession` through the optional `objc-js` bridge. Authentication runs in a supporting default browser, with Safari as fallback. Windows uses embedded SSO; the standalone webapp is unchanged.
 
 The macOS flow follows Wire iOS's existing backend contract: a validated callback returns a session cookie to the initiating account. Callback URLs and cookies must not be logged. This is not a single-use-code/PKCE exchange.
 
-macOS packaging unpacks and signs the native bridge using the existing app-signing identity. Browser SSO does not require the former WebAuthn keychain-group entitlement or additional provisioning-profile credentials. Both Jenkins jobs use the configured `node-v23.0.0` tool for the upgraded Electron runtime.
+macOS packaging unpacks and signs the native bridge using the existing app-signing identity. Browser SSO does not require the former WebAuthn keychain-group entitlement or additional provisioning-profile credentials. The macOS, Windows, and deployment Jenkins jobs require the configured `node-v26.14.0` tool. Provision that Jenkins Node.js tool before switching the jobs to the npm lockfile.
 
 Windows embedded SSO windows support website `window.prompt()` requests through a local text dialog. This covers passkey labels requested by Keycloak and other providers using the same browser API, without changing the identity provider's theme. The dialog shows the requesting origin, returns entered text on OK and `null` on cancellation, and closes when the requesting page navigates or closes. Prompt messages and entered values are not logged. This addresses prompt compatibility; each provider's complete login flow still needs testing.
 
@@ -126,7 +125,7 @@ For a package that needs unpacked files, you can disable [asar packaging](https:
 
 ```shell
 export ENABLE_ASAR="false"
-yarn build:macos # or yarn build:win
+npm run build:macos # or npm run build:win
 ```
 
 ### Troubleshooting

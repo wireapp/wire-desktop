@@ -22,7 +22,7 @@ import fs from 'fs-extra';
 import path from 'path';
 
 import {backupFiles, getLogger, restoreFiles} from '../../bin-utils';
-import {flipElectronFuses, getCommonConfig} from './commonConfig';
+import {flipElectronFuses, getCommonConfig, packagerMetadataIgnorePatterns} from './commonConfig';
 import {WindowsConfig} from './Config';
 
 const libraryName = path.basename(__filename).replace('.ts', '');
@@ -63,7 +63,7 @@ export async function buildWindowsConfig(
     ignore: [
       new RegExp(`${commonConfig.electronDirectory}/renderer/src$`),
       new RegExp(`${commonConfig.electronDirectory}/src$`),
-      new RegExp(`/\\.yarn$`),
+      ...packagerMetadataIgnorePatterns,
       new RegExp(`/bin$`),
       new RegExp(`/jenkins$`),
     ],

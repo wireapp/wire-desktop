@@ -35,16 +35,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
-          node-version-file: '.node-version'
-          cache: 'yarn'
+          node-version-file: '.nvmrc'
+          cache: 'npm'
 
       - name: Install JS dependencies
         shell: bash
-        run: yarn --immutable
+        run: npm clean-install
 
       - name: Install Playwright browsers
         shell: bash
-        run: yarn playwright install --only-shell --with-deps chromium
+        run: npx playwright install --only-shell --with-deps chromium
 
       - uses: 1password/install-cli-action@8d006a0d0a4fd505af7f7ce589e7f768385ff5e4
       - name: Generate env file
@@ -55,11 +55,11 @@ jobs:
 
       - name: Build application
         shell: bash
-        run: yarn prestart
+        run: npm run prestart
 
       - name: Run E2E tests
         shell: bash
-        run: yarn test:e2e --project=${{ matrix.project }} --reporter=blob
+        run: npm run test:e2e -- --project=${{ matrix.project }} --reporter=blob
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: playwright-blobs
 
@@ -82,11 +82,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
-          node-version-file: '.node-version'
-          cache: 'yarn'
+          node-version-file: '.nvmrc'
+          cache: 'npm'
 
       - name: Install JS dependencies
-        run: yarn --immutable
+        run: npm clean-install
 
       - name: Download playwright blobs
         uses: actions/download-artifact@484a0b528fb4d7bd804637ccb632e47a0e638317
@@ -96,7 +96,7 @@ jobs:
           merge-multiple: true
 
       - name: Merge Playwright reports
-        run: yarn playwright merge-reports --config=playwright.config.ts playwright-blobs
+        run: npx playwright merge-reports --config=playwright.config.ts playwright-blobs
 
       - name: Upload test report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
