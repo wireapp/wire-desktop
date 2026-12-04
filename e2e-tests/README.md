@@ -8,8 +8,8 @@ Make sure you already followed the instructions of the [README.md](../README.md)
 
 ### Installing dependencies
 
-1. Install JS dependencies: `yarn --immutable`
-2. Install Playwright browsers (needed for some tests): `yarn playwright install --only-shell --with-deps chromium`
+1. Install JS dependencies: `npm clean-install`
+2. Install Playwright browsers (needed for some tests): `npx playwright install --only-shell --with-deps chromium`
 
 _Note: If in doubt, refer to test jobs in [git actions workflows folder](/.github/workflows)._
 
@@ -23,9 +23,9 @@ The E2E tests depend on configs / secrets which need to be provided as environme
 
 ### Running the E2E tests
 
-Before attempting to execute the E2E tests make sure to run the script `yarn run prestart` once. It will generate the outputs needed for launching the application within the tests.
+Before attempting to execute the E2E tests make sure to run the script `npm run prestart` once. It will generate the outputs needed for launching the application within the tests.
 
-To then execute the e2e tests run `yarn run test:e2e` which will execute all of them. To only run specific tests you can pass the file containing them e.g. `yarn run test:e2e e2e-tests/specs/example.spec.ts`.
+To then execute the e2e tests run `npm run test:e2e` which will execute all of them. To only run specific tests you can pass the file containing them e.g. `npm run test:e2e -- e2e-tests/specs/example.spec.ts`.
 
 ## Architecture
 
@@ -75,9 +75,9 @@ The generated clients live at: `e2e-tests/backend/generated/`. Do not update the
 To regenerate the clients, run all or only selected commands from the following code block:
 
 ```bash
-yarn oazapfts --argumentStyle=object --optimistic --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/api-internal/swagger-ui/brig-swagger.json e2e-tests/backend/generated/brigApi.ts
-yarn oazapfts --argumentStyle=object --optimistic --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/api-internal/swagger-ui/galley-swagger.json e2e-tests/backend/generated/galleyApi.ts
-yarn oazapfts --argumentStyle=object --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/v15/api/swagger.json e2e-tests/backend/generated/publicApi.ts
+npx oazapfts --argumentStyle=object --optimistic --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/api-internal/swagger-ui/brig-swagger.json e2e-tests/backend/generated/brigApi.ts
+npx oazapfts --argumentStyle=object --optimistic --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/api-internal/swagger-ui/galley-swagger.json e2e-tests/backend/generated/galleyApi.ts
+npx oazapfts --argumentStyle=object --useUnknown --futureStripLegacyMethods https://staging-nginz-https.zinfra.io/v15/api/swagger.json e2e-tests/backend/generated/publicApi.ts
 ```
 
 If the operation names or parameters changed, update the respective wrapper in: `e2e-tests/backend/*ApiClient.ts`. Also make sure to commit the changes made to the generated files, since some of the APIs are not versioned we don't want to rely on automatic generation e.g. within postinstall.

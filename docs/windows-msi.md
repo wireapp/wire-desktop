@@ -7,11 +7,13 @@ Wire's native MSI is intended for managed, per-machine Windows 10 and later depl
 Build the Windows application before building its MSI:
 
 ```shell
-yarn build:win
-yarn build:win:msi -m
+npm run build:win
+npm run build:win:msi -- -m
 ```
 
-The Windows Jenkins job uses `yarn build:win:installers` to create the Squirrel and MSI artifacts together without cleaning `wrap/dist` between them. The individual installer commands continue to clean their output for local builds.
+The Windows Jenkins job uses `npm run build:win:installers` to create the Squirrel and MSI artifacts together without cleaning `wrap/dist` between them. The individual installer commands continue to clean their output for local builds.
+
+Provision the Jenkins Node.js tool named `node-v26.14.0` before deploying this pipeline. Coordinate the deployment job and both macOS and Windows build jobs at a revision containing the npm lockfile, since build and deployment jobs select `GIT_BRANCH` independently.
 
 `-m` disables electron-builder's automatic signing. Jenkins uses this mode because it signs the packaged Windows executables before creating the MSI, and signs the resulting MSI separately with the managed signing service.
 

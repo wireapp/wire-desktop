@@ -33,6 +33,12 @@ interface Result {
   defaultConfig: CommonConfig;
 }
 
+export const packagerMetadataIgnorePatterns: readonly RegExp[] = [
+  /^\/\.(?!env(?:$|[./]))[^/]+(?:\/|$)/,
+  /\/\.npmrc$/,
+  /^\/node_modules\/\.package-lock\.json$/,
+];
+
 export async function getCommonConfig(envFile: string, wireJson: string): Promise<Result> {
   const defaultConfig: CommonConfig = await fs.readJson(wireJson);
   const envFileResolved = path.resolve(envFile);

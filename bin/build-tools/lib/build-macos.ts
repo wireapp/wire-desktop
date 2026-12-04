@@ -26,7 +26,7 @@ import {execFile} from 'child_process';
 import path from 'path';
 import {promisify} from 'util';
 
-import {flipElectronFuses, getCommonConfig} from './commonConfig';
+import {flipElectronFuses, getCommonConfig, packagerMetadataIgnorePatterns} from './commonConfig';
 import {CommonConfig, MacOSConfig} from './Config';
 
 import {backupFiles, execAsync, getLogger, restoreFiles} from '../../bin-utils';
@@ -50,7 +50,7 @@ export async function buildMacOSConfig(
   const envFileResolved = path.resolve(envFilePath);
   const plistInfoResolved = path.resolve('resources/macos/Info.plist.json');
   const plistEntries = await fs.readJson(plistInfoResolved);
-  // Brand configuration can replace Info.plist.json during yarn configure.
+  // Brand configuration can replace Info.plist.json during npm run configure.
   plistEntries.NSAudioCaptureUsageDescription ||= 'Allow Wire to share system audio during screen sharing.';
   const {commonConfig} = await getCommonConfig(envFileResolved, wireJsonResolved);
 
@@ -96,7 +96,7 @@ export async function buildMacOSConfig(
     icon: 'resources/macos/logo.icns',
     ignore: [
       /\/electron\/renderer\/src$/,
-      /\/\.yarn$/,
+      ...packagerMetadataIgnorePatterns,
       /\$electron\/src$/,
       /\/bin$/,
       /\/jenkins$/,

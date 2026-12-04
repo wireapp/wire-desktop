@@ -27,6 +27,39 @@ const envFilePath = path.join(__dirname, '../../../.env.defaults');
 
 describe('build-windows', () => {
   describe('buildWindowsConfig', () => {
+    it('excludes package manager metadata from the packaged application', async () => {
+      const {packagerConfig} = await buildWindowsConfig(wireJsonPath, envFilePath);
+
+      for (const ignoredPath of [
+        '/.npmrc',
+        '/app-config/.npmrc',
+        '/.node-version',
+        '/.envrc',
+        '/.vscode/settings.json',
+        '/.local-tooling-cache',
+        '/.local-tooling-cache/cache.db',
+        '/node_modules/.package-lock.json',
+      ]) {
+        assert.ok(
+          (packagerConfig.ignore as RegExp[]).some(pattern => pattern.test(ignoredPath)),
+          `Expected the package to exclude ${ignoredPath}`,
+        );
+      }
+      for (const includedPath of [
+        '/.env',
+        '/.env.defaults',
+        '/.env.production.local',
+        '/node_modules/objc-js/dist/index.js',
+        '/node_modules/objc-js/prebuilds/darwin-arm64/objc-js.node',
+      ]) {
+        assert.strictEqual(
+          (packagerConfig.ignore as RegExp[]).some(pattern => pattern.test(includedPath)),
+          false,
+          `Expected the package to include ${includedPath}`,
+        );
+      }
+    });
+
     it('honors environment variables', async () => {
       const updateUrl = generateUUID();
 

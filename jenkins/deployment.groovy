@@ -49,7 +49,7 @@ node('built-in') {
   echo("version: ${version}")
   def buildNumber = version.tokenize('.')[2]
   def expectedWindowsMsiFileName = params.Release == 'Production' ? "Wire-${version}-x64.msi" : ''
-  def NODE = tool name: 'node-v20.10.0', type: 'nodejs'
+  def NODE = tool name: 'node-v26.14.0', type: 'nodejs'
   env.DRY_RUN = params.DRY_RUN ? "--dry-run" : ""
 
   stage('Get build artifacts') {
@@ -102,8 +102,7 @@ node('built-in') {
       withEnv(["PATH+NODE=${NODE}/bin"]) {
         sh 'node -v'
         sh 'npm -v'
-        sh 'npm install -g yarn'
-        sh 'yarn'
+        sh 'npm clean-install'
       }
     } catch (e) {
       wireSend secret: "$jenkinsbot_secret",

@@ -24,11 +24,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: '.node-version'
-          cache: 'yarn'
+          node-version-file: '.nvmrc'
+          cache: 'npm'
       - name: Install dependencies
-        run: yarn --immutable
+        run: npm clean-install
       - name: Use xvfb-run on Linux
         run: sed -i 's/\(electron-mocha \)/xvfb-run \1/g' package.json
       - name: Test
-        run: yarn test
+        run: npm test

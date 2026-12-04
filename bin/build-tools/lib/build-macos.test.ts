@@ -39,10 +39,34 @@ describe('build-macos', () => {
           const {packagerConfig} = await buildMacOSConfig(wireJsonPath, envFilePath);
           assert.strictEqual((packagerConfig.asar as {unpack: string}).unpack, '**/*.node');
           assert.ok(packagerConfig.osxUniversal?.x64ArchFiles);
-          assert.strictEqual(
-            (packagerConfig.ignore as RegExp[]).some(pattern => pattern.test('/node_modules/objc-js/dist/index.js')),
-            false,
-          );
+          for (const ignoredPath of [
+            '/.npmrc',
+            '/app-config/.npmrc',
+            '/.node-version',
+            '/.envrc',
+            '/.vscode/settings.json',
+            '/.local-tooling-cache',
+            '/.local-tooling-cache/cache.db',
+            '/node_modules/.package-lock.json',
+          ]) {
+            assert.ok(
+              (packagerConfig.ignore as RegExp[]).some(pattern => pattern.test(ignoredPath)),
+              `Expected the package to exclude ${ignoredPath}`,
+            );
+          }
+          for (const includedPath of [
+            '/.env',
+            '/.env.defaults',
+            '/.env.production.local',
+            '/node_modules/objc-js/dist/index.js',
+            '/node_modules/objc-js/prebuilds/darwin-arm64/objc-js.node',
+          ]) {
+            assert.strictEqual(
+              (packagerConfig.ignore as RegExp[]).some(pattern => pattern.test(includedPath)),
+              false,
+              `Expected the package to include ${includedPath}`,
+            );
+          }
           for (const name of [
             'certificate.cer',
             'identity.p12',
