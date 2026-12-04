@@ -32,21 +32,29 @@ async function writeValidatedArtifactPaths(): Promise<void> {
   const artifactDirectory = 'wrap/dist';
   const artifactDirectoryEntries = await fs.readdir(artifactDirectory, {withFileTypes: true});
   const availableArtifactFileNames = artifactDirectoryEntries
-    .filter(artifactDirectoryEntry => artifactDirectoryEntry.isFile())
-    .map(artifactDirectoryEntry => artifactDirectoryEntry.name);
+    .filter(artifactDirectoryEntry => {
+      return artifactDirectoryEntry.isFile();
+    })
+    .map(artifactDirectoryEntry => {
+      return artifactDirectoryEntry.name;
+    });
   const artifactFileNames = selectWindowsInternalArtifactFileNames({availableArtifactFileNames, expectedVersion});
   const githubOutputFile = process.env.GITHUB_OUTPUT;
   if (githubOutputFile === undefined) {
     throw new Error('GITHUB_OUTPUT is required to pass validated artifact paths to the upload step.');
   }
 
-  const artifactPaths = artifactFileNames.map(artifactFileName => path.posix.join(artifactDirectory, artifactFileName));
+  const artifactPaths = artifactFileNames.map(artifactFileName => {
+    return path.posix.join(artifactDirectory, artifactFileName);
+  });
   const githubOutput = `artifact_paths<<EOF\n${artifactPaths.join('\n')}\nEOF\n`;
   await fs.appendFile(githubOutputFile, githubOutput);
 }
 
-void writeValidatedArtifactPaths().catch((error: unknown) => {
+function crash(error: unknown): void {
   const errorMessage = error instanceof Error ? error.message : String(error);
   console.error(errorMessage);
   process.exitCode = 1;
-});
+}
+
+writeValidatedArtifactPaths().catch(crash);

@@ -66,8 +66,10 @@ async function setInternalBuildVersion(): Promise<void> {
   await fs.appendFile(githubOutputFile, `${outputValues}\n`);
 }
 
-void setInternalBuildVersion().catch((error: unknown) => {
+function crash(error: unknown): void {
   const errorMessage = error instanceof Error ? error.message : String(error);
   console.error(errorMessage);
   process.exitCode = 1;
-});
+}
+
+setInternalBuildVersion().catch(crash);

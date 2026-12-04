@@ -30,12 +30,9 @@ export interface InternalBuildVersion {
   packagedVersion: string;
 }
 
-export function calculateInternalBuildVersion({
-  baseVersion,
-  buildNumberOffset,
-  requireWindowsMsiVersion = false,
-  workflowRunNumber,
-}: CalculateInternalBuildVersionOptions): InternalBuildVersion {
+export function calculateInternalBuildVersion(options: CalculateInternalBuildVersionOptions): InternalBuildVersion {
+  const {baseVersion, buildNumberOffset, requireWindowsMsiVersion = false, workflowRunNumber} = options;
+
   if (!/^\d+\.\d+\.\d+$/.test(baseVersion)) {
     throw new Error(`Expected a numeric major.minor.patch base version, got "${baseVersion}".`);
   }

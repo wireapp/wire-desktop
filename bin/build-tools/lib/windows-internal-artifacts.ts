@@ -22,10 +22,11 @@ export interface SelectWindowsInternalArtifactFileNamesOptions {
   expectedVersion: string;
 }
 
-export function selectWindowsInternalArtifactFileNames({
-  availableArtifactFileNames,
-  expectedVersion,
-}: SelectWindowsInternalArtifactFileNamesOptions): string[] {
+export function selectWindowsInternalArtifactFileNames(
+  options: SelectWindowsInternalArtifactFileNamesOptions,
+): string[] {
+  const {availableArtifactFileNames, expectedVersion} = options;
+
   if (!/^\d+\.\d+\.\d+$/.test(expectedVersion)) {
     throw new Error(`Expected a numeric major.minor.build version, got "${expectedVersion}".`);
   }
@@ -46,9 +47,9 @@ export function selectWindowsInternalArtifactFileNames({
     availableArtifactFileNameByLowercase.set(lowercaseFileName, availableArtifactFileName);
   }
 
-  const missingArtifactFileNames = requiredArtifactFileNames.filter(
-    artifactFileName => !availableArtifactFileNameByLowercase.has(artifactFileName.toLowerCase()),
-  );
+  const missingArtifactFileNames = requiredArtifactFileNames.filter(artifactFileName => {
+    return !availableArtifactFileNameByLowercase.has(artifactFileName.toLowerCase());
+  });
 
   if (missingArtifactFileNames.length > 0) {
     throw new Error(`Missing required Windows Internal artifacts: ${missingArtifactFileNames.join(', ')}.`);

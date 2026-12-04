@@ -69,61 +69,70 @@ describe('Internal build version', () => {
   });
 
   it('rejects Windows MSI versions outside the supported major, minor and build bounds', () => {
-    for (const baseVersion of ['256.1.0', '1.256.0', '3.47.1']) {
-      assert.throws(
-        () =>
-          calculateInternalBuildVersion({
-            baseVersion,
-            buildNumberOffset: '5000',
-            requireWindowsMsiVersion: true,
-            workflowRunNumber: '5',
-          }),
-        /Windows MSI/,
-      );
+    const invalidWindowsMsiBaseVersions = ['256.1.0', '1.256.0', '3.47.1'];
+    for (const baseVersion of invalidWindowsMsiBaseVersions) {
+      const invalidWindowsMsiBaseVersionOptions = {
+        baseVersion,
+        buildNumberOffset: '5000',
+        requireWindowsMsiVersion: true,
+        workflowRunNumber: '5',
+      };
+      const calculateWithInvalidWindowsMsiBaseVersion = () => {
+        return calculateInternalBuildVersion(invalidWindowsMsiBaseVersionOptions);
+      };
+
+      assert.throws(calculateWithInvalidWindowsMsiBaseVersion, /Windows MSI/);
     }
 
-    assert.throws(
-      () =>
-        calculateInternalBuildVersion({
-          baseVersion: '3.47.0',
-          buildNumberOffset: '65535',
-          requireWindowsMsiVersion: true,
-          workflowRunNumber: '1',
-        }),
-      /Windows MSI build numbers must not exceed 65535/,
-    );
+    const excessiveWindowsMsiBuildNumberOptions = {
+      baseVersion: '3.47.0',
+      buildNumberOffset: '65535',
+      requireWindowsMsiVersion: true,
+      workflowRunNumber: '1',
+    };
+    const calculateWithExcessiveWindowsMsiBuildNumber = () => {
+      return calculateInternalBuildVersion(excessiveWindowsMsiBuildNumberOptions);
+    };
+
+    assert.throws(calculateWithExcessiveWindowsMsiBuildNumber, /Windows MSI build numbers must not exceed 65535/);
   });
 
   it('rejects a missing or invalid build number offset', () => {
-    assert.throws(
-      () =>
-        calculateInternalBuildVersion({
-          baseVersion: '3.47.0',
-          buildNumberOffset: '',
-          workflowRunNumber: '5',
-        }),
-      /Build number offset must be a non-negative integer/,
-    );
+    const missingBuildNumberOffsetOptions = {
+      baseVersion: '3.47.0',
+      buildNumberOffset: '',
+      workflowRunNumber: '5',
+    };
+    const calculateWithMissingBuildNumberOffset = () => {
+      return calculateInternalBuildVersion(missingBuildNumberOffsetOptions);
+    };
+
+    assert.throws(calculateWithMissingBuildNumberOffset, /Build number offset must be a non-negative integer/);
   });
 
-  it('rejects invalid versions and arithmetic outside the safe integer range', () => {
-    assert.throws(
-      () =>
-        calculateInternalBuildVersion({
-          baseVersion: '3.47',
-          buildNumberOffset: '5000',
-          workflowRunNumber: '5',
-        }),
-      /numeric major\.minor\.patch base version/,
-    );
-    assert.throws(
-      () =>
-        calculateInternalBuildVersion({
-          baseVersion: '3.47.0',
-          buildNumberOffset: '9007199254740991',
-          workflowRunNumber: '5',
-        }),
-      /supported range/,
-    );
+  it('rejects malformed base versions', () => {
+    const malformedBaseVersionOptions = {
+      baseVersion: '3.47',
+      buildNumberOffset: '5000',
+      workflowRunNumber: '5',
+    };
+    const calculateWithMalformedBaseVersion = () => {
+      return calculateInternalBuildVersion(malformedBaseVersionOptions);
+    };
+
+    assert.throws(calculateWithMalformedBaseVersion, /numeric major\.minor\.patch base version/);
+  });
+
+  it('rejects build number arithmetic outside the safe integer range', () => {
+    const excessiveBuildNumberOptions = {
+      baseVersion: '3.47.0',
+      buildNumberOffset: '9007199254740991',
+      workflowRunNumber: '5',
+    };
+    const calculateWithExcessiveBuildNumber = () => {
+      return calculateInternalBuildVersion(excessiveBuildNumberOptions);
+    };
+
+    assert.throws(calculateWithExcessiveBuildNumber, /supported range/);
   });
 });
