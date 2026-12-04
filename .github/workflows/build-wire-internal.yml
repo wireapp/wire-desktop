@@ -47,6 +47,8 @@ jobs:
     needs: version
     runs-on: macos-26
     timeout-minutes: 60
+    outputs:
+      artifact_url: ${{ steps.upload_artifact.outputs.artifact-url }}
     environment:
       name: macos-internal
       url: ${{ steps.upload_artifact.outputs.artifact-url }}
@@ -140,20 +142,6 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-      - name: Write build summary
-        env:
-          ARTIFACT_URL: ${{ steps.upload_artifact.outputs.artifact-url }}
-          BUILD_NUMBER_OFFSET: ${{ needs.version.outputs.build_number_offset }}
-          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
-          WORKFLOW_RUN_NUMBER: ${{ needs.version.outputs.workflow_run_number }}
-          WIRE_INTERNAL_PACKAGED_VERSION: ${{ needs.version.outputs.packaged_version }}
-        run: |
-          echo "## WireInternal macOS ${WIRE_INTERNAL_PACKAGED_VERSION}" >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          echo "Build number: ${BUILD_NUMBER_OFFSET} + ${WORKFLOW_RUN_NUMBER} = ${BUILD_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
-          echo "[Download the macOS app](${ARTIFACT_URL})" >> "$GITHUB_STEP_SUMMARY"
-
       - name: Remove signing credentials
         if: always()
         run: |
@@ -165,6 +153,8 @@ jobs:
     needs: version
     runs-on: windows-2025
     timeout-minutes: 60
+    outputs:
+      artifact_url: ${{ steps.upload_artifact.outputs.artifact-url }}
     environment:
       name: windows-internal
       url: ${{ steps.upload_artifact.outputs.artifact-url }}
@@ -212,17 +202,35 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
+  summary:
+    name: Summarize WireInternal build
+    needs: [version, macos, windows]
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Write build summary
         env:
-          ARTIFACT_URL: ${{ steps.upload_artifact.outputs.artifact-url }}
+          MACOS_ARTIFACT_URL: ${{ needs.macos.outputs.artifact_url }}
+          WINDOWS_ARTIFACT_URL: ${{ needs.windows.outputs.artifact_url }}
           BUILD_NUMBER_OFFSET: ${{ needs.version.outputs.build_number_offset }}
           BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
           WORKFLOW_RUN_NUMBER: ${{ needs.version.outputs.workflow_run_number }}
           WIRE_INTERNAL_PACKAGED_VERSION: ${{ needs.version.outputs.packaged_version }}
-        shell: pwsh
         run: |
-          "## WireInternal Windows $env:WIRE_INTERNAL_PACKAGED_VERSION" >> $env:GITHUB_STEP_SUMMARY
-          "" >> $env:GITHUB_STEP_SUMMARY
-          "Build number: $env:BUILD_NUMBER_OFFSET + $env:WORKFLOW_RUN_NUMBER = $env:BUILD_NUMBER" >> $env:GITHUB_STEP_SUMMARY
-          "" >> $env:GITHUB_STEP_SUMMARY
-          "[Download the Windows x64 installers]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
+          {
+            printf '## WireInternal %s\n\n' "$WIRE_INTERNAL_PACKAGED_VERSION"
+            printf 'Build number: %s + %s = %s\n\n' "$BUILD_NUMBER_OFFSET" "$WORKFLOW_RUN_NUMBER" "$BUILD_NUMBER"
+            printf '### Downloads\n\n'
+
+            if [[ -n "$MACOS_ARTIFACT_URL" ]]; then
+              printf -- '- [Download the macOS app](%s)\n' "$MACOS_ARTIFACT_URL"
+            else
+              printf -- '- Download the macOS app: link unavailable\n'
+            fi
+
+            if [[ -n "$WINDOWS_ARTIFACT_URL" ]]; then
+              printf -- '- [Download the Windows x64 installers](%s)\n' "$WINDOWS_ARTIFACT_URL"
+            else
+              printf -- '- Download the Windows x64 installers: link unavailable\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
