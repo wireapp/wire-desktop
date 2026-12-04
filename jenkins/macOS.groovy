@@ -22,7 +22,7 @@ node("macos") {
     env.APP_NAME_SHORT = 'WireGov'
     env.MACOS_BUNDLE_ID = 'com.wearezeta.zclient.mac'
   } else if (!production && !custom) {
-    error('Internal macOS builds moved to the GitHub Actions workflow "Build macOS Internal".')
+    error('Internal macOS builds moved to the GitHub Actions workflow "Build WireInternal".')
   }
 
   stage('Checkout & Clean') {

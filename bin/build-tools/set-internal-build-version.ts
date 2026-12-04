@@ -26,7 +26,9 @@ async function setInternalBuildVersion(): Promise<void> {
   const buildNumberOffsetVariableName = process.env.BUILD_NUMBER_OFFSET_VARIABLE_NAME ?? 'BUILD_NUMBER_OFFSET';
   const workflowRunNumber = process.env.GITHUB_RUN_NUMBER;
   if (buildNumberOffset === undefined || buildNumberOffset.length === 0) {
-    throw new Error(`Set the ${buildNumberOffsetVariableName} GitHub Actions variable before running this workflow.`);
+    throw new Error(
+      `Set the ${buildNumberOffsetVariableName} GitHub Actions variable to the higher of the last Windows Jenkins Internal build number and the last macOS Actions Internal build number.`,
+    );
   }
   if (workflowRunNumber === undefined) {
     throw new Error('GitHub Actions did not provide a run number.');
@@ -49,21 +51,17 @@ async function setInternalBuildVersion(): Promise<void> {
     requireWindowsMsiVersion,
     workflowRunNumber,
   });
-  const githubEnvironmentFile = process.env.GITHUB_ENV;
   const githubOutputFile = process.env.GITHUB_OUTPUT;
-  if (githubEnvironmentFile === undefined || githubOutputFile === undefined) {
-    throw new Error('GitHub Actions environment and output files are required to share the calculated version.');
+  if (githubOutputFile === undefined) {
+    throw new Error('GITHUB_OUTPUT is required to share the calculated version with both platform jobs.');
   }
-
-  const environmentValues = [`BUILD_NUMBER=${internalBuildVersion.buildNumber}`];
-  if (requireWindowsMsiVersion) {
-    environmentValues.push(`WIRE_INTERNAL_NUMERIC_VERSION=${internalBuildVersion.numericVersion}`);
-  }
-  await fs.appendFile(githubEnvironmentFile, `${environmentValues.join('\n')}\n`);
 
   const outputValues = [
+    `build_number_offset=${buildNumberOffset}`,
     `build_number=${internalBuildVersion.buildNumber}`,
+    `numeric_version=${internalBuildVersion.numericVersion}`,
     `packaged_version=${internalBuildVersion.packagedVersion}`,
+    `workflow_run_number=${workflowRunNumber}`,
   ].join('\n');
   await fs.appendFile(githubOutputFile, `${outputValues}\n`);
 }

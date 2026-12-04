@@ -1,4 +1,4 @@
-name: Build macOS Internal
+name: Build WireInternal
 
 on:
   workflow_dispatch:
@@ -7,21 +7,56 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-macos-internal-${{ github.ref }}
+  group: build-wire-internal-${{ github.ref }}
 
 jobs:
-  build:
-    name: Build, sign and notarize
-    runs-on: macos-26
-    environment:
-      name: macos-internal
-      url: ${{ steps.upload_artifact.outputs.artifact-url }}
-    timeout-minutes: 60
-
+  version:
+    name: Calculate shared version
+    runs-on: ubuntu-latest
+    outputs:
+      build_number_offset: ${{ steps.set_build_version.outputs.build_number_offset }}
+      build_number: ${{ steps.set_build_version.outputs.build_number }}
+      numeric_version: ${{ steps.set_build_version.outputs.numeric_version }}
+      packaged_version: ${{ steps.set_build_version.outputs.packaged_version }}
+      workflow_run_number: ${{ steps.set_build_version.outputs.workflow_run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm clean-install --ignore-scripts
+
+      - name: Set shared build version
+        id: set_build_version
+        env:
+          BUILD_NUMBER_OFFSET: ${{ vars.WIRE_INTERNAL_BUILD_NUMBER_OFFSET }}
+          BUILD_NUMBER_OFFSET_VARIABLE_NAME: WIRE_INTERNAL_BUILD_NUMBER_OFFSET
+        run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/set-internal-build-version.ts --windows-msi-version
+
+  macos:
+    name: Build, sign and notarize macOS
+    needs: version
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment:
+      name: macos-internal
+      url: ${{ steps.upload_artifact.outputs.artifact-url }}
+    env:
+      BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -31,13 +66,6 @@ jobs:
 
       - name: Install dependencies
         run: npm clean-install
-
-      - name: Set build version
-        id: set_build_version
-        env:
-          BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
-          BUILD_NUMBER_OFFSET_VARIABLE_NAME: MACOS_INTERNAL_BUILD_NUMBER_OFFSET
-        run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/set-internal-build-version.ts
 
       - name: Import signing certificate
         env:
@@ -60,6 +88,7 @@ jobs:
       - name: Build and sign
         id: build
         env:
+          APP_ENV: internal
           MACOS_CERTIFICATE_NAME_APPLICATION: 'Developer ID Application'
         run: |
           npm run build:macos:internal
@@ -108,15 +137,16 @@ jobs:
           name: WireInternal-macOS
           path: wrap/dist/WireInternal.zip
           retention-days: 90
+          overwrite: true
           if-no-files-found: error
 
       - name: Write build summary
         env:
           ARTIFACT_URL: ${{ steps.upload_artifact.outputs.artifact-url }}
-          BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
-          BUILD_NUMBER: ${{ steps.set_build_version.outputs.build_number }}
-          WORKFLOW_RUN_NUMBER: ${{ github.run_number }}
-          WIRE_INTERNAL_PACKAGED_VERSION: ${{ steps.set_build_version.outputs.packaged_version }}
+          BUILD_NUMBER_OFFSET: ${{ needs.version.outputs.build_number_offset }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+          WORKFLOW_RUN_NUMBER: ${{ needs.version.outputs.workflow_run_number }}
+          WIRE_INTERNAL_PACKAGED_VERSION: ${{ needs.version.outputs.packaged_version }}
         run: |
           echo "## WireInternal macOS ${WIRE_INTERNAL_PACKAGED_VERSION}" >> "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
@@ -129,3 +159,67 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
+
+  windows:
+    name: Build unsigned Windows installers
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      APP_ENV: internal
+      BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+      WIRE_INTERNAL_NUMERIC_VERSION: ${{ needs.version.outputs.numeric_version }}
+      npm_config_target_arch: x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm clean-install
+
+      - name: Build WireInternal
+        run: npm run build:win:internal
+
+      - name: Build Squirrel and MSI installers
+        run: npm run build:win:installers:manual
+
+      - name: Create generic MSI alias
+        run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/build-cli.ts windows-msi-alias --expected-version "$env:WIRE_INTERNAL_NUMERIC_VERSION"
+
+      - name: Validate artifact files
+        id: validate_artifacts
+        run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/validate-windows-internal-artifacts.ts "$env:WIRE_INTERNAL_NUMERIC_VERSION"
+
+      - name: Upload installers
+        id: upload_artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: WireInternal-Windows-x64
+          path: ${{ steps.validate_artifacts.outputs.artifact_paths }}
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Write build summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload_artifact.outputs.artifact-url }}
+          BUILD_NUMBER_OFFSET: ${{ needs.version.outputs.build_number_offset }}
+          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
+          WORKFLOW_RUN_NUMBER: ${{ needs.version.outputs.workflow_run_number }}
+          WIRE_INTERNAL_PACKAGED_VERSION: ${{ needs.version.outputs.packaged_version }}
+        shell: pwsh
+        run: |
+          "## WireInternal Windows $env:WIRE_INTERNAL_PACKAGED_VERSION" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "Build number: $env:BUILD_NUMBER_OFFSET + $env:WORKFLOW_RUN_NUMBER = $env:BUILD_NUMBER" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "[Download the Windows x64 installers]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
