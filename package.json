@@ -143,6 +143,13 @@
     "objc-js": "1.5.0",
     "registry-js": "1.16.1"
   },
+  "overrides": {
+    "electron-packager": {
+      "extract-zip": {
+        "yauzl": "3.3.1"
+      }
+    }
+  },
   "prettier": "@wireapp/prettier-config",
   "private": true,
   "productName": "WireDevelopment",

@@ -49,6 +49,7 @@ jobs:
           security list-keychains -d user -s "$keychain" login.keychain-db
 
       - name: Build and sign
+        id: build
         env:
           # The offset keeps version numbers above the last known Jenkins build (3217).
           BUILD_NUMBER_OFFSET: ${{ vars.MACOS_INTERNAL_BUILD_NUMBER_OFFSET }}
@@ -57,25 +58,42 @@ jobs:
           export BUILD_NUMBER=$((${BUILD_NUMBER_OFFSET:?must be set} + GITHUB_RUN_NUMBER))
           npm run build:macos:internal
 
+          shopt -s nullglob
+          application_bundle_paths=(wrap/build/WireInternal-*-universal/WireInternal.app)
+          if (( ${#application_bundle_paths[@]} != 1 )); then
+            echo "::error::Expected exactly one application bundle at wrap/build/WireInternal-*-universal/WireInternal.app. Found ${#application_bundle_paths[@]} matches." >&2
+            for application_bundle_path in "${application_bundle_paths[@]}"; do
+              printf '  %s\n' "$application_bundle_path" >&2
+            done
+            exit 1
+          fi
+
+          application_bundle_path="${application_bundle_paths[0]}"
+          if [[ ! -d "$application_bundle_path" ]]; then
+            echo "::error::Expected an application bundle directory at $application_bundle_path." >&2
+            exit 1
+          fi
+          printf 'application_bundle_path=%s\n' "$application_bundle_path" >> "$GITHUB_OUTPUT"
+
       - name: Notarize, staple and verify
         env:
+          APPLICATION_BUNDLE_PATH: ${{ steps.build.outputs.application_bundle_path }}
           NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
         run: |
-          app="$(echo wrap/build/WireInternal-*-universal/WireInternal.app)"
           key="$RUNNER_TEMP/notary.p8"
           submission="$RUNNER_TEMP/submission.zip"
           printf '%s\n' "$NOTARY_KEY" > "$key"
 
-          codesign --verify --deep --strict "$app"
-          ditto -c -k --keepParent "$app" "$submission"
+          codesign --verify --deep --strict "$APPLICATION_BUNDLE_PATH"
+          ditto -c -k --keepParent "$APPLICATION_BUNDLE_PATH" "$submission"
           xcrun notarytool submit "$submission" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
-          xcrun stapler staple "$app"
-          spctl --assess --type execute --verbose=2 "$app"
+          xcrun stapler staple "$APPLICATION_BUNDLE_PATH"
+          spctl --assess --type execute --verbose=2 "$APPLICATION_BUNDLE_PATH"
 
           mkdir -p wrap/dist
-          ditto -c -k --sequesterRsrc --keepParent "$app" wrap/dist/WireInternal.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APPLICATION_BUNDLE_PATH" wrap/dist/WireInternal.zip
 
       - name: Upload app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
