@@ -82,6 +82,7 @@ jobs:
         with:
           name: WireInternal-macOS
           path: wrap/dist/WireInternal.zip
+          retention-days: 90
           if-no-files-found: error
 
       - name: Remove signing credentials
