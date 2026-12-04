@@ -165,6 +165,9 @@ jobs:
     needs: version
     runs-on: windows-2025
     timeout-minutes: 60
+    environment:
+      name: windows-internal
+      url: ${{ steps.upload_artifact.outputs.artifact-url }}
     env:
       APP_ENV: internal
       BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
