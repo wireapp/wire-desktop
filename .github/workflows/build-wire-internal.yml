@@ -128,14 +128,15 @@ jobs:
           spctl --assess --type execute --verbose=2 "$APPLICATION_BUNDLE_PATH"
 
           mkdir -p wrap/dist
-          ditto -c -k --sequesterRsrc --keepParent "$APPLICATION_BUNDLE_PATH" wrap/dist/WireInternal.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APPLICATION_BUNDLE_PATH" wrap/dist/WireInternal-macOS.zip
 
       - name: Upload app
         id: upload_artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: WireInternal-macOS
-          path: wrap/dist/WireInternal.zip
+          name: WireInternal-macOS.zip
+          path: wrap/dist/WireInternal-macOS.zip
+          archive: false
           retention-days: 90
           overwrite: true
           if-no-files-found: error
