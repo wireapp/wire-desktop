@@ -19,10 +19,13 @@
 
 import assert from 'node:assert';
 
-import {selectWindowsInternalArtifactFileNames} from './windows-internal-artifacts';
+import {
+  selectWindowsInternalInstallerFileNames,
+  type WindowsInternalInstallerFileNames,
+} from './windows-internal-artifacts';
 
-describe('Windows Internal artifacts', () => {
-  it('selects the complete Squirrel and MSI installer set for the expected version', () => {
+describe('Windows Internal installer files', () => {
+  it('selects only the EXE and generic MSI for publication after validating all build artifacts', () => {
     const availableArtifactFileNames = [
       'WireInternal-Setup.exe',
       'WireInternal-3.47.3281-full.nupkg',
@@ -31,53 +34,63 @@ describe('Windows Internal artifacts', () => {
       'WireInternal-Setup.msi',
       'unrelated-file.txt',
     ];
-    const actualArtifactFileNames = selectWindowsInternalArtifactFileNames({
+    const actualInstallerFileNames = selectWindowsInternalInstallerFileNames({
       availableArtifactFileNames,
       expectedVersion: '3.47.3281',
     });
-    const expectedArtifactFileNames = [
-      'WireInternal-Setup.exe',
-      'WireInternal-3.47.3281-full.nupkg',
-      'RELEASES',
-      'WireInternal-3.47.3281-x64.msi',
-      'WireInternal-Setup.msi',
-    ];
+    const expectedInstallerFileNames = {
+      setupExecutableFileName: 'WireInternal-Setup.exe',
+      setupMsiFileName: 'WireInternal-Setup.msi',
+    };
 
-    assert.deepStrictEqual(actualArtifactFileNames, expectedArtifactFileNames);
+    assert.deepStrictEqual(actualInstallerFileNames, expectedInstallerFileNames);
   });
 
-  it('accepts and returns artifact filenames with the casing emitted by Windows packaging', () => {
+  it('preserves the emitted casing for the two published installers', () => {
     const availableArtifactFileNames = [
-      'WireInternal-Setup.exe',
+      'wireinternal-setup.EXE',
       'wireinternal-3.47.3281-full.nupkg',
       'RELEASES',
       'WireInternal-3.47.3281-x64.msi',
-      'WireInternal-Setup.msi',
+      'wireinternal-setup.MSI',
     ];
-    const actualArtifactFileNames = selectWindowsInternalArtifactFileNames({
+    const actualInstallerFileNames = selectWindowsInternalInstallerFileNames({
       availableArtifactFileNames,
       expectedVersion: '3.47.3281',
     });
+    const expectedInstallerFileNames = {
+      setupExecutableFileName: 'wireinternal-setup.EXE',
+      setupMsiFileName: 'wireinternal-setup.MSI',
+    };
 
-    assert.strictEqual(actualArtifactFileNames[1], 'wireinternal-3.47.3281-full.nupkg');
+    assert.deepStrictEqual(actualInstallerFileNames, expectedInstallerFileNames);
   });
 
-  it('rejects an incomplete installer set and reports each missing file', () => {
-    const availableArtifactFileNames = ['WireInternal-Setup.exe', 'RELEASES'];
+  it('rejects a missing support artifact even when both published installers exist', () => {
+    const availableArtifactFileNames = ['WireInternal-Setup.exe', 'WireInternal-Setup.msi', 'RELEASES'];
     const incompleteInstallerSetOptions = {availableArtifactFileNames, expectedVersion: '3.47.3281'};
-    const selectIncompleteInstallerSet = (): string[] => {
-      return selectWindowsInternalArtifactFileNames(incompleteInstallerSetOptions);
+    const selectIncompleteInstallerSet = (): WindowsInternalInstallerFileNames => {
+      return selectWindowsInternalInstallerFileNames(incompleteInstallerSetOptions);
     };
-    const expectedMissingFilesMessage =
-      /WireInternal-3\.47\.3281-full\.nupkg.*WireInternal-3\.47\.3281-x64\.msi.*WireInternal-Setup\.msi/;
+    const expectedMissingFilesMessage = /WireInternal-3\.47\.3281-full\.nupkg.*WireInternal-3\.47\.3281-x64\.msi/;
 
     assert.throws(selectIncompleteInstallerSet, expectedMissingFilesMessage);
   });
 
+  it('rejects an incomplete installer set and reports missing published files', () => {
+    const availableArtifactFileNames = ['WireInternal-Setup.exe', 'RELEASES'];
+    const incompleteInstallerSetOptions = {availableArtifactFileNames, expectedVersion: '3.47.3281'};
+    const selectIncompleteInstallerSet = (): WindowsInternalInstallerFileNames => {
+      return selectWindowsInternalInstallerFileNames(incompleteInstallerSetOptions);
+    };
+
+    assert.throws(selectIncompleteInstallerSet, /WireInternal-Setup\.msi/);
+  });
+
   it('rejects a version that cannot be used to select the matching MSI and Squirrel package', () => {
     const internalAppVersionOptions = {availableArtifactFileNames: [], expectedVersion: '3.47.3281-internal'};
-    const selectWithInternalAppVersion = (): string[] => {
-      return selectWindowsInternalArtifactFileNames(internalAppVersionOptions);
+    const selectWithInternalAppVersion = (): WindowsInternalInstallerFileNames => {
+      return selectWindowsInternalInstallerFileNames(internalAppVersionOptions);
     };
 
     assert.throws(selectWithInternalAppVersion, /Expected a numeric major\.minor\.build version/);

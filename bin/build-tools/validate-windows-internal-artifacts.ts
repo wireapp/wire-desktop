@@ -21,9 +21,9 @@ import fs from 'fs-extra';
 
 import path from 'path';
 
-import {selectWindowsInternalArtifactFileNames} from './lib/windows-internal-artifacts';
+import {selectWindowsInternalInstallerFileNames} from './lib/windows-internal-artifacts';
 
-async function writeValidatedArtifactPaths(): Promise<void> {
+async function writeValidatedInstallerOutputs(): Promise<void> {
   const expectedVersion = process.argv[2];
   if (expectedVersion === undefined) {
     throw new Error('Provide the expected numeric major.minor.build version.');
@@ -38,17 +38,21 @@ async function writeValidatedArtifactPaths(): Promise<void> {
     .map(artifactDirectoryEntry => {
       return artifactDirectoryEntry.name;
     });
-  const artifactFileNames = selectWindowsInternalArtifactFileNames({availableArtifactFileNames, expectedVersion});
+  const installerFileNames = selectWindowsInternalInstallerFileNames({availableArtifactFileNames, expectedVersion});
   const githubOutputFile = process.env.GITHUB_OUTPUT;
   if (githubOutputFile === undefined) {
     throw new Error('GITHUB_OUTPUT is required to pass validated artifact paths to the upload step.');
   }
 
-  const artifactPaths = artifactFileNames.map(artifactFileName => {
-    return path.posix.join(artifactDirectory, artifactFileName);
-  });
-  const githubOutput = `artifact_paths<<EOF\n${artifactPaths.join('\n')}\nEOF\n`;
-  await fs.appendFile(githubOutputFile, githubOutput);
+  const setupExecutablePath = path.posix.join(artifactDirectory, installerFileNames.setupExecutableFileName);
+  const setupMsiPath = path.posix.join(artifactDirectory, installerFileNames.setupMsiFileName);
+  const githubOutput = [
+    `setup_executable_name=${installerFileNames.setupExecutableFileName}`,
+    `setup_executable_path=${setupExecutablePath}`,
+    `setup_msi_name=${installerFileNames.setupMsiFileName}`,
+    `setup_msi_path=${setupMsiPath}`,
+  ].join('\n');
+  await fs.appendFile(githubOutputFile, `${githubOutput}\n`);
 }
 
 function crash(error: unknown): void {
@@ -57,4 +61,4 @@ function crash(error: unknown): void {
   process.exitCode = 1;
 }
 
-writeValidatedArtifactPaths().catch(crash);
+writeValidatedInstallerOutputs().catch(crash);

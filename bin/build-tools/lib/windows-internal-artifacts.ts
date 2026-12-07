@@ -17,26 +17,33 @@
  *
  */
 
-export interface SelectWindowsInternalArtifactFileNamesOptions {
+export interface SelectWindowsInternalInstallerFileNamesOptions {
   availableArtifactFileNames: readonly string[];
   expectedVersion: string;
 }
 
-export function selectWindowsInternalArtifactFileNames(
-  options: SelectWindowsInternalArtifactFileNamesOptions,
-): string[] {
+export interface WindowsInternalInstallerFileNames {
+  setupExecutableFileName: string;
+  setupMsiFileName: string;
+}
+
+export function selectWindowsInternalInstallerFileNames(
+  options: SelectWindowsInternalInstallerFileNamesOptions,
+): WindowsInternalInstallerFileNames {
   const {availableArtifactFileNames, expectedVersion} = options;
 
   if (!/^\d+\.\d+\.\d+$/.test(expectedVersion)) {
     throw new Error(`Expected a numeric major.minor.build version, got "${expectedVersion}".`);
   }
 
+  const expectedSetupExecutableFileName = 'WireInternal-Setup.exe';
+  const expectedSetupMsiFileName = 'WireInternal-Setup.msi';
   const requiredArtifactFileNames = [
-    'WireInternal-Setup.exe',
+    expectedSetupExecutableFileName,
     `WireInternal-${expectedVersion}-full.nupkg`,
     'RELEASES',
     `WireInternal-${expectedVersion}-x64.msi`,
-    'WireInternal-Setup.msi',
+    expectedSetupMsiFileName,
   ];
   const availableArtifactFileNameByLowercase = new Map<string, string>();
   for (const availableArtifactFileName of availableArtifactFileNames) {
@@ -55,7 +62,10 @@ export function selectWindowsInternalArtifactFileNames(
     throw new Error(`Missing required Windows Internal artifacts: ${missingArtifactFileNames.join(', ')}.`);
   }
 
-  return requiredArtifactFileNames.map(artifactFileName => {
-    return availableArtifactFileNameByLowercase.get(artifactFileName.toLowerCase())!;
-  });
+  const setupExecutableFileName = availableArtifactFileNameByLowercase.get(
+    expectedSetupExecutableFileName.toLowerCase(),
+  )!;
+  const setupMsiFileName = availableArtifactFileNameByLowercase.get(expectedSetupMsiFileName.toLowerCase())!;
+
+  return {setupExecutableFileName, setupMsiFileName};
 }

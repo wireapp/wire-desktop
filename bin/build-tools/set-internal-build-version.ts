@@ -57,11 +57,9 @@ async function setInternalBuildVersion(): Promise<void> {
   }
 
   const outputValues = [
-    `build_number_offset=${buildNumberOffset}`,
     `build_number=${internalBuildVersion.buildNumber}`,
     `numeric_version=${internalBuildVersion.numericVersion}`,
     `packaged_version=${internalBuildVersion.packagedVersion}`,
-    `workflow_run_number=${workflowRunNumber}`,
   ].join('\n');
   await fs.appendFile(githubOutputFile, `${outputValues}\n`);
 }
