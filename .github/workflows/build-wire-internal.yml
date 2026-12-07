@@ -14,11 +14,9 @@ jobs:
     name: Calculate shared version
     runs-on: ubuntu-latest
     outputs:
-      build_number_offset: ${{ steps.set_build_version.outputs.build_number_offset }}
       build_number: ${{ steps.set_build_version.outputs.build_number }}
       numeric_version: ${{ steps.set_build_version.outputs.numeric_version }}
       packaged_version: ${{ steps.set_build_version.outputs.packaged_version }}
-      workflow_run_number: ${{ steps.set_build_version.outputs.workflow_run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -154,10 +152,11 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 60
     outputs:
-      artifact_url: ${{ steps.upload_artifact.outputs.artifact-url }}
+      executable_artifact_url: ${{ steps.upload_executable.outputs.artifact-url }}
+      msi_artifact_url: ${{ steps.upload_msi.outputs.artifact-url }}
     environment:
       name: windows-internal
-      url: ${{ steps.upload_artifact.outputs.artifact-url }}
+      url: ${{ steps.upload_executable.outputs.artifact-url }}
     env:
       APP_ENV: internal
       BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
@@ -192,12 +191,24 @@ jobs:
         id: validate_artifacts
         run: npx ts-node -P tsconfig.bin.json ./bin/build-tools/validate-windows-internal-artifacts.ts "$env:WIRE_INTERNAL_NUMERIC_VERSION"
 
-      - name: Upload installers
-        id: upload_artifact
+      - name: Upload Windows EXE
+        id: upload_executable
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: WireInternal-Windows-x64
-          path: ${{ steps.validate_artifacts.outputs.artifact_paths }}
+          name: ${{ steps.validate_artifacts.outputs.setup_executable_name }}
+          path: ${{ steps.validate_artifacts.outputs.setup_executable_path }}
+          archive: false
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Upload Windows MSI
+        id: upload_msi
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.validate_artifacts.outputs.setup_msi_name }}
+          path: ${{ steps.validate_artifacts.outputs.setup_msi_path }}
+          archive: false
           retention-days: 90
           overwrite: true
           if-no-files-found: error
@@ -211,15 +222,12 @@ jobs:
       - name: Write build summary
         env:
           MACOS_ARTIFACT_URL: ${{ needs.macos.outputs.artifact_url }}
-          WINDOWS_ARTIFACT_URL: ${{ needs.windows.outputs.artifact_url }}
-          BUILD_NUMBER_OFFSET: ${{ needs.version.outputs.build_number_offset }}
-          BUILD_NUMBER: ${{ needs.version.outputs.build_number }}
-          WORKFLOW_RUN_NUMBER: ${{ needs.version.outputs.workflow_run_number }}
+          WINDOWS_EXECUTABLE_ARTIFACT_URL: ${{ needs.windows.outputs.executable_artifact_url }}
+          WINDOWS_MSI_ARTIFACT_URL: ${{ needs.windows.outputs.msi_artifact_url }}
           WIRE_INTERNAL_PACKAGED_VERSION: ${{ needs.version.outputs.packaged_version }}
         run: |
           {
             printf '## WireInternal %s\n\n' "$WIRE_INTERNAL_PACKAGED_VERSION"
-            printf 'Build number: %s + %s = %s\n\n' "$BUILD_NUMBER_OFFSET" "$WORKFLOW_RUN_NUMBER" "$BUILD_NUMBER"
             printf '### Downloads\n\n'
 
             if [[ -n "$MACOS_ARTIFACT_URL" ]]; then
@@ -228,9 +236,15 @@ jobs:
               printf -- '- Download the macOS app: link unavailable\n'
             fi
 
-            if [[ -n "$WINDOWS_ARTIFACT_URL" ]]; then
-              printf -- '- [Download the Windows x64 installers](%s)\n' "$WINDOWS_ARTIFACT_URL"
+            if [[ -n "$WINDOWS_EXECUTABLE_ARTIFACT_URL" ]]; then
+              printf -- '- [Download the Windows x64 EXE](%s)\n' "$WINDOWS_EXECUTABLE_ARTIFACT_URL"
             else
-              printf -- '- Download the Windows x64 installers: link unavailable\n'
+              printf -- '- Download the Windows x64 EXE: link unavailable\n'
+            fi
+
+            if [[ -n "$WINDOWS_MSI_ARTIFACT_URL" ]]; then
+              printf -- '- [Download the Windows x64 MSI](%s)\n' "$WINDOWS_MSI_ARTIFACT_URL"
+            else
+              printf -- '- Download the Windows x64 MSI: link unavailable\n'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
