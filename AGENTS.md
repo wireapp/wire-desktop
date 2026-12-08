@@ -117,6 +117,7 @@ Flatpak repository.
 | `.github/workflows/build-linux.yml` | Resolve → build → 22.04 smoke → publish |
 | `.github/workflows/flatpak.yml` | Flatpak resolve → build/test → sign → Pages |
 | `.github/workflows/runner-freshness.yml` | Weekly runner migration check + canary |
+| `.github/workflows/upstream-health.yml` | Daily patch-applicability + missing-release check, files `patch-drift` / `release-missing` issues |
 | `.github/workflows/lint.yml` | actionlint, zizmor, shellcheck, node --check |
 | `.github/workflows/scorecard.yml` | OpenSSF Scorecard |
 | `.github/workflows/keepalive.yml` | Monthly commit against the 60-day schedule disable |
@@ -156,13 +157,25 @@ Runner pins:
 
 - artifact `resolve`/`build`: `ubuntu-26.04` (green canary);
 - Flatpak `resolve`/`build`/`publish`: `ubuntu-24.04`;
-- `publish`, reporting, lint, Scorecard, keepalive: `ubuntu-24.04`;
+- `publish`, reporting, health, lint, Scorecard, keepalive: `ubuntu-24.04`;
 - compatibility smoke: `ubuntu-22.04`.
 
 Runner freshness runs weekly on `ubuntu-latest`. If latest is newer than
 `PINNED`, it opens a `runner-freshness` issue and dispatches a no-publish
 canary on the new image. If the pinned image is ahead, it does nothing; when
 they match, it closes stale issues.
+
+`upstream-health.yml` runs daily (`04:19 UTC`), on `workflow_dispatch`, and on
+pushes to `patches/**`. It clones upstream fresh and checks `01` against the
+latest `windows/*` tag (AppImage gate), `01`+`02` on top (Flatpak gate), and
+both against the `wireapp:dev` tip as an early warning; it also checks that
+the latest tag has a matching `v*` release after a 24h grace period. A tag
+failure opens/updates a single `patch-drift` issue (urgent), a dev-only
+failure opens it as an early warning, and a missing release without an open
+`build-failure` for the same tag opens a per-tag `release-missing` issue.
+When healthy again the workflow closes the issues. It never fails the run to
+report drift — the issue is the signal. The `ahead/behind` banner against
+`wireapp:dev` is expected and needs no action on its own.
 
 Useful commands:
 
@@ -184,6 +197,8 @@ gh run watch <run-id> --repo nichu42/wire-desktop-linux --compact
 gh issue list --repo nichu42/wire-desktop-linux --label build-failure
 gh issue list --repo nichu42/wire-desktop-linux --label flatpak-failure
 gh issue list --repo nichu42/wire-desktop-linux --label flatpak-dependency
+gh issue list --repo nichu42/wire-desktop-linux --label patch-drift
+gh issue list --repo nichu42/wire-desktop-linux --label release-missing
 ```
 
 ## Releases
@@ -309,6 +324,13 @@ Gear Lever; do not use both for the same install.
   `@wireapp/protocol-messaging` and therefore ships legitimately.
 - **Build failed on schedule**: check the `build-failure` issue/run log, fix
   the patch or tooling, push; a successful scheduled run closes the issue.
+- **Patch-drift issue**: `upstream-health` files it when `01` (or `01`+`02`)
+  no longer applies to the latest tag (urgent) or only to `dev` (early
+  warning). Fix the patch, push; the health check closes the issue. Ignore
+  the fork `ahead/behind` banner on its own.
+- **Release-missing issue**: the latest `windows/*` tag has no `v*` release
+  after 24h and no open `build-failure` tracks it. Check the schedules are
+  enabled, then force-rebuild the tag for AppImage and Flatpak.
 - **Gear Lever metadata**: if detection breaks, verify `.upd_info`, the
   `.zsync` SHA-1, the asset glob and `/releases/latest`.
 - **Flatpak new upstream release**: the `flatpak.yml` schedule resolves it and
@@ -338,7 +360,7 @@ Gear Lever; do not use both for the same install.
 
 Public fork; default branch `linux`; Actions enabled with read-only default;
 workflows `build-linux`, `flatpak`, `lint`, `scorecard`, `keepalive`,
-`runner-freshness` enabled; upstream workflows removed from `linux`. Issues
+`runner-freshness`, `upstream-health` enabled; upstream workflows removed from `linux`. Issues
 enabled; private vulnerability reporting, secret scanning and push protection
 enabled. GitHub Pages uses GitHub Actions as the source; the Flatpak site is
 `https://nichu42.github.io/wire-desktop-linux/flatpak/`. The automatic

@@ -1,0 +1,336 @@
+name: Upstream health
+
+on:
+  schedule:
+    # Daily, off-peak from the 6-hour build schedules (:17, :37).
+    - cron: '19 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [linux]
+    paths:
+      - 'patches/**'
+      - '.github/workflows/upstream-health.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Patch and release health
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Resolve latest upstream tag and dev tip
+        id: resolve
+        run: |
+          set -euo pipefail
+
+          releases="$(gh api "repos/wireapp/wire-desktop/releases?per_page=50")"
+          tag="$(jq -r '[.[] | select(.tag_name | startswith("windows/"))][0].tag_name // empty' <<<"$releases")"
+          published_at="$(jq -r '[.[] | select(.tag_name | startswith("windows/"))][0].published_at // empty' <<<"$releases")"
+          if [[ ! "$tag" =~ ^windows/([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Could not resolve the latest upstream windows/* tag"
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          dev_sha="$(gh api "repos/wireapp/wire-desktop/branches/dev" --jq '.commit.sha')"
+          if [ -z "$dev_sha" ]; then
+            echo "::error::Could not resolve wireapp:dev"
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "published_at=$published_at"
+            echo "dev_sha=$dev_sha"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Upstream health resolve"
+            echo "- Upstream tag: \`$tag\` (published \`$published_at\`)"
+            echo "- Version: \`$version\`"
+            echo "- Dev tip: \`$dev_sha\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check patch applicability and release presence
+        id: health
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          PUBLISHED_AT: ${{ steps.resolve.outputs.published_at }}
+          DEV_SHA: ${{ steps.resolve.outputs.dev_sha }}
+        run: |
+          set -euo pipefail
+
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git clone -q https://github.com/wireapp/wire-desktop.git "$work/upstream"
+
+          patch01="$GITHUB_WORKSPACE/patches/01-linux-runtime.patch"
+          patch02="$GITHUB_WORKSPACE/patches/02-flatpak-runtime.patch"
+          report="$work/report.md"
+          : > "$report"
+
+          check_one() {
+            local ref="$1" patch="$2" label="$3"
+            local out rc
+            out="$(git -C "$work/upstream" apply --3way --check "$patch" 2>&1)" rc=$? || true
+            # --3way --check exits 0 even with conflict markers, so grep too.
+            if [ "$rc" -ne 0 ] || grep -q "with conflicts" <<<"$out" || grep -q "^error:" <<<"$out"; then
+              printf 'FAIL %s (%s)\n%s\n' "$label" "$ref" "$out" >> "$report"
+              printf '%s\n' "$out" > "$work/$label.log" || true
+              return 1
+            fi
+            printf 'OK %s (%s)\n' "$label" "$ref" >> "$report"
+            return 0
+          }
+
+          stage_01() {
+            # Apply 01 for real so 02 is tested on top, as the Flatpak build
+            # does. Fails if apply fails or leaves unmerged (conflict) paths.
+            local out rc
+            out="$(git -C "$work/upstream" apply --3way "$patch01" 2>&1)" rc=$? || true
+            if [ "$rc" -ne 0 ] || grep -q "with conflicts" <<<"$out"; then
+              printf '%s\n' "$out" >> "$report"
+              return 1
+            fi
+            if git -C "$work/upstream" status --porcelain | grep -q '^U'; then
+              printf 'conflict markers after staging 01:\n' >> "$report"
+              git -C "$work/upstream" status --porcelain | grep '^U' >> "$report" || true
+              return 1
+            fi
+            return 0
+          }
+
+          # Tag checks mirror the builds: AppImage applies 01 best-effort,
+          # Flatpak applies 01 then 02 and fails closed.
+          tag01=ok; tag02=ok; dev01=ok; dev02=ok
+
+          git -C "$work/upstream" checkout -q "$TAG"
+          check_one "$TAG" "$patch01" "tag01" || tag01=fail
+          # Apply 01 for real so 02 is tested on top, as the Flatpak build does.
+          if [ "$tag01" = ok ] && stage_01; then
+            check_one "$TAG+01" "$patch02" "tag02" || tag02=fail
+          else
+            if [ "$tag01" = ok ]; then
+              printf 'FAIL tag02 (%s): 01 staged with conflicts, cannot test 02\n' "$TAG" >> "$report"
+            else
+              printf 'FAIL tag02 (%s): could not stage 01 to test 02\n' "$TAG" >> "$report"
+            fi
+            tag02=fail
+          fi
+          git -C "$work/upstream" reset -q --hard HEAD
+          git -C "$work/upstream" clean -qdff
+
+          git -C "$work/upstream" checkout -q "$DEV_SHA"
+          check_one "dev@$DEV_SHA" "$patch01" "dev01" || dev01=fail
+          if [ "$dev01" = ok ] && stage_01; then
+            check_one "dev@$DEV_SHA+01" "$patch02" "dev02" || dev02=fail
+          else
+            if [ "$dev01" = ok ]; then
+              printf 'FAIL dev02 (dev): 01 staged with conflicts, cannot test 02\n' >> "$report"
+            else
+              printf 'FAIL dev02 (dev): could not stage 01 to test 02\n' >> "$report"
+            fi
+            dev02=fail
+          fi
+          git -C "$work/upstream" reset -q --hard HEAD
+          git -C "$work/upstream" clean -qdff
+
+          if [ "$tag01" = ok ] && [ "$tag02" = ok ]; then
+            patch_tag_status=current
+          else
+            patch_tag_status=drift
+          fi
+          if [ "$dev01" = ok ] && [ "$dev02" = ok ]; then
+            patch_dev_status=current
+          else
+            patch_dev_status=drift
+          fi
+
+          # Release check: the newest upstream tag should have a matching
+          # v<version> or v<version>-rN release after a 24h grace period.
+          release_status=ok
+          release_detail="matching release found"
+          matching="$(gh release list --limit 20 --json tagName \
+            --jq --arg v "$VERSION" '[.[].tagName | select(. == ("v" + $v) or startswith("v" + $v + "-r"))][0] // empty')"
+          if [ -z "$matching" ]; then
+            now="$(date -u +%s)"
+            pub="$(date -d "$PUBLISHED_AT" +%s 2>/dev/null || echo "$now")"
+            age_h=$(( (now - pub) / 3600 ))
+            if [ "$age_h" -ge 24 ]; then
+              # A scheduled build failure already files its own issue; do not
+              # duplicate it with a missing-release issue for the same tag.
+              if gh issue list --label build-failure --state open --json title \
+                --jq --arg t "$TAG" '[.[] | select(.title | contains($t))] | length' \
+                | grep -q '^[1-9]'; then
+                release_status=ok
+                release_detail="no release yet but an open build-failure issue already tracks $TAG"
+              else
+                release_status=missing
+                release_detail="no v$VERSION release ${age_h}h after upstream publish ($PUBLISHED_AT)"
+              fi
+            else
+              release_status=ok
+              release_detail="no release yet but within the 24h grace period (${age_h}h old)"
+            fi
+          else
+            release_detail="found $matching for $TAG"
+          fi
+
+          {
+            echo "patch_tag_status=$patch_tag_status"
+            echo "patch_dev_status=$patch_dev_status"
+            echo "tag01=$tag01"
+            echo "tag02=$tag02"
+            echo "dev01=$dev01"
+            echo "dev02=$dev02"
+            echo "release_status=$release_status"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Upstream health"
+            echo "- Patch on \`$TAG\`: 01=\`$tag01\`, 02-on-01=\`$tag02\` → \`$patch_tag_status\`"
+            echo "- Patch on dev \`$DEV_SHA\`: 01=\`$dev01\`, 02-on-01=\`$dev02\` → \`$patch_dev_status\`"
+            echo "- Release: \`$release_status\` ($release_detail)"
+            echo
+            echo "<details><summary>Patch check log</summary>"
+            echo
+            echo '```'
+            cat "$report"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          cp "$report" "$GITHUB_WORKSPACE/patch-report.txt"
+
+      - name: Manage patch-drift issue
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          DEV_SHA: ${{ steps.resolve.outputs.dev_sha }}
+          PATCH_TAG_STATUS: ${{ steps.health.outputs.patch_tag_status }}
+          PATCH_DEV_STATUS: ${{ steps.health.outputs.patch_dev_status }}
+          TAG01: ${{ steps.health.outputs.tag01 }}
+          TAG02: ${{ steps.health.outputs.tag02 }}
+          DEV01: ${{ steps.health.outputs.dev01 }}
+          DEV02: ${{ steps.health.outputs.dev02 }}
+        run: |
+          set -euo pipefail
+
+          gh label create patch-drift \
+            --color B60205 \
+            --description "Linux runtime patch no longer applies cleanly" >/dev/null 2>&1 || true
+
+          if [ "$PATCH_TAG_STATUS" = current ] && [ "$PATCH_DEV_STATUS" = current ]; then
+            gh issue list --label patch-drift --state open --json number \
+              --jq '.[].number' | while read -r number; do
+              [ -n "$number" ] || continue
+              gh issue close "$number" \
+                --comment "Patches apply cleanly again ($TAG, dev $DEV_SHA): $RUN_URL"
+            done
+            exit 0
+          fi
+
+          if [ "$PATCH_TAG_STATUS" = drift ]; then
+            severity="urgent: the next AppImage build goes out unpatched and the Flatpak build fails closed"
+          else
+            severity="early warning: the latest tag still patches, but dev already drifts — refresh before the next upstream release"
+          fi
+
+          body="$(cat <<EOF
+          The Linux runtime patch check failed.
+
+          - Severity: $severity
+          - Upstream tag: $TAG (01: $TAG01, 02-on-01: $TAG02)
+          - Dev tip: $DEV_SHA (01: $DEV01, 02-on-01: $DEV02)
+          - Run: $RUN_URL
+
+          \`\`\`
+          $(cat patch-report.txt)
+          \`\`\`
+
+          Refresh the patch by checking out the target tag and re-applying the
+          curated runtime revert for \`electron/src\` (menu, tray, autostart,
+          shortcuts, portable data, MDM, plus the two test files). Validate with
+          \`git apply --3way --check\` against a clean tag checkout. Never delete
+          tests to make it apply; keep the restored \`IS_LINUX\` platform field
+          and \`appImagePath\` test data. The Flatpak needs both 01 and 02.
+          EOF
+          )"
+
+          existing="$(gh issue list --label patch-drift --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" \
+              --title "Linux runtime patch needs refresh" \
+              --body "$body"
+            gh issue comment "$existing" --body "Still drifting ($TAG, dev $DEV_SHA): $RUN_URL"
+          else
+            gh issue create \
+              --title "Linux runtime patch needs refresh" \
+              --body "$body" \
+              --label patch-drift
+          fi
+
+      - name: Manage release-missing issue
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          RELEASE_STATUS: ${{ steps.health.outputs.release_status }}
+        run: |
+          set -euo pipefail
+
+          gh label create release-missing \
+            --color B60205 \
+            --description "Upstream release without a matching Linux build" >/dev/null 2>&1 || true
+
+          title="Upstream $TAG has no Linux build"
+          if [ "$RELEASE_STATUS" = ok ]; then
+            gh issue list --label release-missing --state open --json number,title \
+              --jq -r '.[].number' | while read -r number; do
+              [ -n "$number" ] || continue
+              gh issue close "$number" \
+                --comment "Linux build is present again ($TAG): $RUN_URL"
+            done
+            exit 0
+          fi
+
+          body="$(cat <<EOF
+          The newest upstream release has no matching Linux build after the 24h
+          grace period, and no open build-failure issue tracks it.
+
+          - Upstream tag: $TAG (expected release \`v$VERSION\` or \`v$VERSION-rN\`)
+          - Run: $RUN_URL
+
+          Check whether the 6-hour schedules are enabled and green
+          (\`build-linux.yml\`, \`flatpak.yml\`), then force a rebuild if needed:
+
+          \`\`\`bash
+          gh workflow run build-linux.yml --repo $GH_REPO -f tag=$TAG -f force=true
+          gh workflow run flatpak.yml --repo $GH_REPO -f tag=$TAG -f force=true
+          \`\`\`
+          EOF
+          )"
+
+          existing="$(gh issue list --label release-missing --state open --json number,title \
+            --jq --arg t "$title" -r '[.[] | select(.title == $t)][0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still missing ($TAG): $RUN_URL"
+          else
+            gh issue create --title "$title" --body "$body" --label release-missing
+          fi

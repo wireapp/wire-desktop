@@ -298,6 +298,7 @@ jobs:
             .github/workflows/scorecard.yml
             .github/workflows/keepalive.yml
             .github/workflows/runner-freshness.yml
+            .github/workflows/upstream-health.yml
             .github/dependabot.yml
 
       - name: Run upstream test suite
