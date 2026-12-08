@@ -1,19 +1,3 @@
-diff --git a/electron/src/menu/system.ts b/electron/src/menu/system.ts
-index c73d451..3abbcfd 100644
---- a/electron/src/menu/system.ts
-+++ b/electron/src/menu/system.ts
-@@ -371,7 +371,10 @@ const win32Template: MenuItemConstructorOptions = {
- const linuxTemplate: MenuItemConstructorOptions = {
-   label: `&${config.name}`,
-   submenu: [
--    toggleAutoLaunchTemplate,
-+    // Flatpak cannot write the host autostart directory. The app can still be
-+    // started hidden with `flatpak run <app-id> --hidden` from the desktop's
-+    // own startup configuration.
-+    ...(process.env.FLATPAK_ID ? [] : [toggleAutoLaunchTemplate]),
-     toggleStartHiddenTemplate,
-     separatorTemplate,
-     localeTemplate,
 diff --git a/electron/src/managed/backends/linux.ts b/electron/src/managed/backends/linux.ts
 index 1fb84bc..adcaa4d 100644
 --- a/electron/src/managed/backends/linux.ts
@@ -59,3 +43,31 @@ index 1fb84bc..adcaa4d 100644
    }
 +  return false;
  }
+diff --git a/electron/src/menu/system.test.main.ts b/electron/src/menu/system.test.main.ts
+index b9f746b..3e9143e 100644
+--- a/electron/src/menu/system.test.main.ts
++++ b/electron/src/menu/system.test.main.ts
+@@ -108,6 +108,10 @@ describe('system menu shortcuts', () => {
+       assert.ok(actualAccelerators.includes('Ctrl+,'));
+       assert.ok(actualAccelerators.includes('Ctrl+Alt+M'));
+       assert.ok(actualAccelerators.includes('F11'));
++      const linuxSubmenu = buildMenu.firstCall.args[0][0].submenu;
++      assert.ok(Array.isArray(linuxSubmenu));
++      const hasAutostartItem = linuxSubmenu.some(item => item.label === locale.getText('menuStartup'));
++      assert.strictEqual(hasAutostartItem, !process.env.FLATPAK_ID);
+       return;
+     }
+     assert.strictEqual(actualAccelerators.includes('Ctrl+Q'), false);
+diff --git a/electron/src/menu/system.ts b/electron/src/menu/system.ts
+index 1686290..8a1544d 100644
+--- a/electron/src/menu/system.ts
++++ b/electron/src/menu/system.ts
+@@ -423,7 +423,7 @@ export function createMenu(isFullScreen: boolean, wallClock: WallClock): Menu {
+     const linuxTemplate: MenuItemConstructorOptions = {
+       label: `&${config.name}`,
+       submenu: [
+-        linuxAutoLaunchTemplate,
++        ...(process.env.FLATPAK_ID ? [] : [linuxAutoLaunchTemplate]),
+         {
+           checked: settings.restore(SettingsType.START_HIDDEN, false),
+           click: () => {

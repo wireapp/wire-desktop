@@ -258,8 +258,28 @@ jobs:
           # with --user; point that lookup at the user installation it uses.
           export FLATPAK_SYSTEM_DIR="$HOME/.local/share/flatpak"
           flatpak-builder --user --install-deps-from=flathub \
-            --force-clean --disable-rofiles-fuse \
+            --force-clean --disable-rofiles-fuse --keep-build-dirs \
+            --state-dir "$RUNNER_TEMP/flatpak-builder" \
             flatpak/build "flatpak/$APP_ID.yml"
+
+      - name: Check Flatpak menu omits autostart
+        env:
+          FLATPAK_BUILD_STATE: ${{ runner.temp }}/flatpak-builder
+        run: |
+          set -euo pipefail
+          trap 'rm -rf "$FLATPAK_BUILD_STATE"' EXIT
+          test_file="$(find "$FLATPAK_BUILD_STATE/build" \
+            -path '*/electron/src/menu/system.test.main.ts' -print -quit)"
+          if [ -z "$test_file" ]; then
+            echo "::error::Could not find the patched menu test in the Flatpak build directory"
+            exit 1
+          fi
+
+          upstream_dir="${test_file%/electron/src/menu/system.test.main.ts}"
+          cd "$upstream_dir"
+          FLATPAK_ID="$APP_ID" xvfb-run -a ./node_modules/.bin/electron-mocha \
+            --require .babel-register.js electron/src/menu/system.test.main.ts \
+            --no-sandbox --grep 'keeps the native menu accelerators for the current supported platform'
 
       - name: Create a test-signed repository and install it
         run: |

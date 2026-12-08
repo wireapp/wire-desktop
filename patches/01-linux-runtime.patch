@@ -58,24 +58,30 @@ index 0c28fb0..1f53831 100644
    "menuSupport": "Support Website",
    "menuSwitchAccount": "Switch to Account {accountIndex}",
 diff --git a/electron/src/mainProcess.ts b/electron/src/mainProcess.ts
-index 27c72ce..8cbb14d 100644
+index 27c72ce..c9df568 100644
 --- a/electron/src/mainProcess.ts
 +++ b/electron/src/mainProcess.ts
-@@ -140,7 +140,12 @@ const argv = minimist(process.argv.slice(1));
- const fileBasedProxyConfig = settings.restore<string | undefined>(SettingsType.PROXY_SERVER_URL);
- 
- const currentLocale = locale.getCurrent();
--const startHidden = Boolean(argv[config.ARGUMENT.STARTUP] || argv[config.ARGUMENT.HIDDEN]);
-+const hasDeepLink = process.argv.some(argument => argument.startsWith(`${config.customProtocolName}://`));
-+const startHidden = Boolean(
-+  argv[config.ARGUMENT.STARTUP] ||
-+    argv[config.ARGUMENT.HIDDEN] ||
-+    (settings.restore(SettingsType.START_HIDDEN, false) && !hasDeepLink),
-+);
+@@ -144,6 +144,10 @@ const startHidden = Boolean(argv[config.ARGUMENT.STARTUP] || argv[config.ARGUMEN
  const customDownloadPath = settings.restore<string | undefined>(SettingsType.DOWNLOAD_PATH);
  const appHomePath = (path: string) => `${app.getPath('home')}\\${path}`;
  const isInternalBuild = (): boolean => config.environment === 'internal';
-@@ -626,9 +631,20 @@ const showMainWindow = async (mainWindowState: windowStateKeeper.State): Promise
++const shouldStartHidden =
++  startHidden ||
++  (settings.restore(SettingsType.START_HIDDEN, false) &&
++    !process.argv.some(argument => argument.startsWith(`${config.customProtocolName}://`)));
+ 
+ if (customDownloadPath) {
+   electronDl({
+@@ -565,7 +569,7 @@ const initWindowStateKeeper = (): windowStateKeeper.State => {
+ function getMainWindowUrl() {
+   const baseUrl = EnvironmentUtil.web.getWebappUrl();
+   const mainURL = pathToFileURL(INDEX_HTML);
+-  mainURL.searchParams.set('focus', String(!startHidden));
++  mainURL.searchParams.set('focus', String(!shouldStartHidden));
+ 
+   if (!baseUrl) {
+     // No URL configured in init.json (only applies to Wire Gov builds, which don't fall back to a default).
+@@ -626,9 +630,20 @@ const showMainWindow = async (mainWindowState: windowStateKeeper.State): Promise
  
    main.setMenuBarVisibility(showMenuBar);
  
@@ -85,7 +91,7 @@ index 27c72ce..8cbb14d 100644
 +    checkConfigV0FullScreen(mainWindowState);
 +  };
 +
-+  if (startHidden) {
++  if (shouldStartHidden) {
 +    // Restoring a maximized/fullscreen window makes Electron show it, so wait
 +    // until the user actually opens it from the tray.
 +    main.once('show', restoreWindowState);
@@ -98,13 +104,14 @@ index 27c72ce..8cbb14d 100644
  
    if (typeof argv[config.ARGUMENT.DEVTOOLS] !== 'undefined') {
      openDevTools(argv[config.ARGUMENT.DEVTOOLS]).catch(() =>
-@@ -636,12 +652,13 @@ const showMainWindow = async (mainWindowState: windowStateKeeper.State): Promise
+@@ -636,12 +651,13 @@ const showMainWindow = async (mainWindowState: windowStateKeeper.State): Promise
      );
    }
  
+-  if (!startHidden) {
 +  WindowManager.setPrimaryWindowId(main.id);
 +
-   if (!startHidden) {
++  if (!shouldStartHidden) {
      if (!WindowUtil.isInView(main)) {
        main.center();
      }
@@ -113,7 +120,7 @@ index 27c72ce..8cbb14d 100644
      setTimeout(() => main.show(), 800);
    }
  
-@@ -836,6 +853,21 @@ const handleAppEvents = (): void => {
+@@ -836,6 +852,21 @@ const handleAppEvents = (): void => {
    });
  };
  
@@ -135,7 +142,7 @@ index 27c72ce..8cbb14d 100644
  const handlePortableFlags = (): void => {
    configuredUserDataPath.match({
      Just: logConfiguredUserDataPath,
-@@ -1160,6 +1192,7 @@ lifecycle.addRelaunchListeners(async () => {
+@@ -1160,6 +1191,7 @@ lifecycle.addRelaunchListeners(async () => {
  
  // Stop further execution on update to prevent second tray icon
  if (lifecycle.isFirstInstance) {
@@ -335,7 +342,7 @@ index 0ccae9f..dd13d63 100644
  
      this.icons = {
 diff --git a/electron/src/menu/system.test.main.ts b/electron/src/menu/system.test.main.ts
-index 04156e0..b619f1a 100644
+index 04156e0..b9f746b 100644
 --- a/electron/src/menu/system.test.main.ts
 +++ b/electron/src/menu/system.test.main.ts
 @@ -29,8 +29,8 @@ import * as EnvironmentUtil from '../runtime/EnvironmentUtil';
@@ -349,8 +356,53 @@ index 04156e0..b619f1a 100644
  ];
  
  function collectMenuAccelerators(menuItems: MenuItemConstructorOptions[]): string[] {
+@@ -68,8 +68,26 @@ describe('system menu shortcuts', () => {
+     });
+   }
+ 
++  it('does not register global shortcuts on Linux', () => {
++    replace(EnvironmentUtil, 'platform', {IS_WINDOWS: false, IS_MAC_OS: false, IS_LINUX: true});
++    const registerShortcut = fake.returns(true);
++    const unregisterAllShortcuts = fake();
++    replace(globalShortcut, 'register', registerShortcut);
++    replace(globalShortcut, 'unregisterAll', unregisterAllShortcuts);
++
++    registerGlobalShortcuts();
++    unregisterGlobalShortcuts();
++
++    assert.strictEqual(registerShortcut.callCount, 0);
++    assert.strictEqual(unregisterAllShortcuts.callCount, 0);
++  });
++
+   it('keeps the native menu accelerators for the current supported platform', function () {
+-    if (!EnvironmentUtil.platform.IS_MAC_OS && !EnvironmentUtil.platform.IS_WINDOWS) {
++    if (
++      !EnvironmentUtil.platform.IS_MAC_OS &&
++      !EnvironmentUtil.platform.IS_WINDOWS &&
++      !EnvironmentUtil.platform.IS_LINUX
++    ) {
+       this.skip();
+     }
+ 
+@@ -82,9 +100,15 @@ describe('system menu shortcuts', () => {
+     if (EnvironmentUtil.platform.IS_MAC_OS) {
+       assert.ok(actualAccelerators.includes('Command+Q'));
+       assert.ok(actualAccelerators.includes('Command+,'));
+-    } else {
++    } else if (EnvironmentUtil.platform.IS_WINDOWS) {
+       assert.ok(actualAccelerators.includes('Alt+F4'));
+       assert.ok(actualAccelerators.includes('Ctrl+,'));
++    } else {
++      assert.ok(actualAccelerators.includes('Ctrl+Q'));
++      assert.ok(actualAccelerators.includes('Ctrl+,'));
++      assert.ok(actualAccelerators.includes('Ctrl+Alt+M'));
++      assert.ok(actualAccelerators.includes('F11'));
++      return;
+     }
+     assert.strictEqual(actualAccelerators.includes('Ctrl+Q'), false);
+     assert.strictEqual(actualAccelerators.includes('Ctrl+Alt+M'), false);
 diff --git a/electron/src/menu/system.ts b/electron/src/menu/system.ts
-index 8f84ca9..c73d451 100644
+index 8f84ca9..1686290 100644
 --- a/electron/src/menu/system.ts
 +++ b/electron/src/menu/system.ts
 @@ -36,12 +36,14 @@ import {SettingsType} from '../settings/SettingsType';
@@ -369,55 +421,57 @@ index 8f84ca9..c73d451 100644
  });
  
  const separatorTemplate: MenuItemConstructorOptions = {
-@@ -181,6 +183,17 @@ const toggleAutoLaunchTemplate: MenuItemConstructorOptions = {
-   type: 'checkbox',
- };
- 
-+const toggleStartHiddenTemplate: MenuItemConstructorOptions = {
-+  checked: settings.restore(SettingsType.START_HIDDEN, false),
-+  click: () => {
-+    const startHidden = !settings.restore(SettingsType.START_HIDDEN, false);
-+    settings.save(SettingsType.START_HIDDEN, startHidden);
-+    settings.persistToFile();
-+  },
-+  label: locale.getText('menuStartHidden'),
-+  type: 'checkbox',
-+};
-+
- const editTemplate: MenuItemConstructorOptions = {
-   label: `&${locale.getText('menuEdit')}`,
-   submenu: [
-@@ -355,6 +368,25 @@ const win32Template: MenuItemConstructorOptions = {
-   ],
- };
- 
-+const linuxTemplate: MenuItemConstructorOptions = {
-+  label: `&${config.name}`,
-+  submenu: [
-+    toggleAutoLaunchTemplate,
-+    toggleStartHiddenTemplate,
-+    separatorTemplate,
-+    localeTemplate,
-+    separatorTemplate,
-+    spellingTemplate,
-+    separatorTemplate,
-+    signOutTemplate,
-+    {
-+      accelerator: 'Ctrl+Q',
-+      click: () => lifecycle.quit(),
-+      label: locale.getText('menuQuit'),
-+    },
-+  ],
-+};
-+
- const processMenu = (template: Iterable<MenuItemConstructorOptions>, language: locale.SupportedI18nLanguage): void => {
-   for (const item of template) {
-     if (item.submenu) {
-@@ -407,6 +439,48 @@ export function createMenu(isFullScreen: boolean, wallClock: WallClock): Menu {
+@@ -407,6 +409,115 @@ export function createMenu(isFullScreen: boolean, wallClock: WallClock): Menu {
      }
    }
  
 +  if (EnvironmentUtil.platform.IS_LINUX && Array.isArray(windowTemplate.submenu)) {
++    const linuxAutoLaunchTemplate: MenuItemConstructorOptions = {
++      checked: settings.restore(SettingsType.AUTO_LAUNCH, false),
++      click: () => {
++        const shouldAutoLaunch = !settings.restore(SettingsType.AUTO_LAUNCH);
++        settings.save(SettingsType.AUTO_LAUNCH, shouldAutoLaunch);
++        return shouldAutoLaunch ? launcher.enable() : launcher.disable();
++      },
++      label: locale.getText('menuStartup'),
++      type: 'checkbox',
++    };
++    const linuxTemplate: MenuItemConstructorOptions = {
++      label: `&${config.name}`,
++      submenu: [
++        linuxAutoLaunchTemplate,
++        {
++          checked: settings.restore(SettingsType.START_HIDDEN, false),
++          click: () => {
++            const startHidden = !settings.restore(SettingsType.START_HIDDEN, false);
++            settings.save(SettingsType.START_HIDDEN, startHidden);
++            settings.persistToFile();
++          },
++          label: locale.getText('menuStartHidden'),
++          type: 'checkbox',
++        },
++        separatorTemplate,
++        {label: locale.getText('menuLocale'), submenu: createLanguageSubmenu()},
++        separatorTemplate,
++        {
++          checked: settings.restore(SettingsType.ENABLE_SPELL_CHECKING, true),
++          click: () => toggleSpellChecking(),
++          label: locale.getText('menuEnableSpellChecking'),
++          type: 'checkbox',
++        },
++        separatorTemplate,
++        {
++          click: (_menuItem, baseWindow) =>
++            sendToWebContents(baseWindow, EVENT_TYPE.UI.SYSTEM_MENU, EVENT_TYPE.ACTION.SIGN_OUT),
++          label: locale.getText('menuSignOut'),
++        },
++        {
++          accelerator: 'Ctrl+Q',
++          click: () => lifecycle.quit(),
++          label: locale.getText('menuQuit'),
++        },
++      ],
++    };
 +    const muteAccelerator = 'Ctrl+Alt+M';
 +
 +    const muteShortcut: MenuItemConstructorOptions = {
@@ -444,9 +498,10 @@ index 8f84ca9..c73d451 100644
 +
 +    windowTemplate.submenu.push(muteShortcut, ...switchShortcuts);
 +
++    const linuxEditTemplate = menuTemplate[1];
 +    menuTemplate.unshift(linuxTemplate);
-+    if (Array.isArray(editTemplate.submenu)) {
-+      editTemplate.submenu.push(separatorTemplate, {
++    if (Array.isArray(linuxEditTemplate.submenu)) {
++      linuxEditTemplate.submenu.push(separatorTemplate, {
 +        accelerator: 'Ctrl+,',
 +        click: (_menuItem, baseWindow) =>
 +          sendToWebContents(baseWindow, EVENT_TYPE.UI.SYSTEM_MENU, EVENT_TYPE.PREFERENCES.SHOW),
@@ -454,15 +509,35 @@ index 8f84ca9..c73d451 100644
 +      });
 +    }
 +    if (Array.isArray(windowTemplate.submenu)) {
-+      windowTemplate.submenu.push(separatorTemplate, toggleMenuTemplate, separatorTemplate, toggleFullScreenTemplate);
++      windowTemplate.submenu.push(
++        separatorTemplate,
++        {
++          checked: settings.restore(SettingsType.SHOW_MENU_BAR, true),
++          click: () => toggleMenuBar(),
++          label: locale.getText('menuShowHide'),
++          type: 'checkbox',
++        },
++        separatorTemplate,
++        {
++          accelerator: 'F11',
++          checked: isFullScreen,
++          click: () => {
++            const mainBrowserWindow = WindowManager.getPrimaryWindow();
++            if (mainBrowserWindow) {
++              mainBrowserWindow.setFullScreen(!mainBrowserWindow.isFullScreen());
++            }
++          },
++          label: locale.getText('menuFullScreen'),
++          type: 'checkbox',
++        },
++      );
 +    }
-+    toggleFullScreenTemplate.checked = isFullScreen;
 +  }
 +
    if (!EnvironmentUtil.platform.IS_MAC_OS) {
      if (Array.isArray(helpTemplate.submenu)) {
        helpTemplate.submenu.push(separatorTemplate, aboutTemplate);
-@@ -435,24 +509,28 @@ export const toggleSpellChecking = async (): Promise<void> => {
+@@ -435,24 +546,28 @@ export const toggleSpellChecking = async (): Promise<void> => {
  };
  
  export const registerGlobalShortcuts = (): void => {
