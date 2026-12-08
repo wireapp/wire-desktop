@@ -168,8 +168,8 @@ jobs:
           # v<version> or v<version>-rN release after a 24h grace period.
           release_status=ok
           release_detail="matching release found"
-          matching="$(gh release list --limit 20 --json tagName \
-            --jq --arg v "$VERSION" '[.[].tagName | select(. == ("v" + $v) or startswith("v" + $v + "-r"))][0] // empty')"
+          matching="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
+            | grep -E "^v${VERSION}(-r[0-9]+)?$" | head -1 || true)"
           if [ -z "$matching" ]; then
             now="$(date -u +%s)"
             pub="$(date -d "$PUBLISHED_AT" +%s 2>/dev/null || echo "$now")"
@@ -178,7 +178,7 @@ jobs:
               # A scheduled build failure already files its own issue; do not
               # duplicate it with a missing-release issue for the same tag.
               if gh issue list --label build-failure --state open --json title \
-                --jq --arg t "$TAG" '[.[] | select(.title | contains($t))] | length' \
+                | jq --arg t "$TAG" '[.[] | select(.title | contains($t))] | length' \
                 | grep -q '^[1-9]'; then
                 release_status=ok
                 release_detail="no release yet but an open build-failure issue already tracks $TAG"
@@ -302,7 +302,7 @@ jobs:
           title="Upstream $TAG has no Linux build"
           if [ "$RELEASE_STATUS" = ok ]; then
             gh issue list --label release-missing --state open --json number,title \
-              --jq -r '.[].number' | while read -r number; do
+              --jq '.[].number' | while read -r number; do
               [ -n "$number" ] || continue
               gh issue close "$number" \
                 --comment "Linux build is present again ($TAG): $RUN_URL"
@@ -328,7 +328,7 @@ jobs:
           )"
 
           existing="$(gh issue list --label release-missing --state open --json number,title \
-            --jq --arg t "$title" -r '[.[] | select(.title == $t)][0].number // empty')"
+            | jq --arg t "$title" -r '[.[] | select(.title == $t)][0].number // empty')"
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "Still missing ($TAG): $RUN_URL"
           else
