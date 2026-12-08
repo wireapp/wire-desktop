@@ -20,7 +20,7 @@
     "fs-extra": "11.3.4",
     "get-proxy-settings": "0.1.13",
     "globby": "11.1",
-    "iconv-lite": "0.7.2",
+    "iconv-lite": "0.7.3",
     "image-type": "4.1.0",
     "ipaddr.js": "2.2.0",
     "jszip": "3.10.2",
