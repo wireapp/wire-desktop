@@ -42,6 +42,23 @@ describe('action creators', () => {
       expect(updateAccount(id, data)).toEqual(action);
     });
 
+    it('validates and dispatches a partial account update', () => {
+      const accountId = generateUUID();
+      const accountData = {
+        badgeCount: 2,
+        name: 'Updated account',
+      };
+      const dispatch = jest.fn();
+
+      updateAccountData(accountId, accountData)(dispatch);
+
+      expect(dispatch).toHaveBeenCalledWith({
+        data: accountData,
+        id: accountId,
+        type: ACCOUNT_ACTION.UPDATE_ACCOUNT,
+      });
+    });
+
     it('rejects an empty WebApp URL update before dispatch', () => {
       const accountId = generateUUID();
       const dispatch = jest.fn();
