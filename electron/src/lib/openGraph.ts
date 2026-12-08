@@ -41,6 +41,14 @@ function bufferToBase64(buffer: Buffer, mimeType: string): string {
   return `data:${mimeType};base64,${encodedBuffer}`;
 }
 
+function parseResponseContentType(contentTypeHeader: unknown): ParsedMediaType {
+  if (typeof contentTypeHeader !== 'string') {
+    throw new TypeError('Content-Type header is missing');
+  }
+
+  return parseContentType(contentTypeHeader);
+}
+
 async function fetchImageAsBase64(url: string, userAgent: string): Promise<string> {
   const imageSizeLimit = 5e6; // 5MB
   let response: LinkPreviewImageResponse;
@@ -72,7 +80,7 @@ async function fetchImageAsBase64(url: string, userAgent: string): Promise<strin
   let contentType: ParsedMediaType;
 
   try {
-    contentType = parseContentType(response.headers['content-type']);
+    contentType = parseResponseContentType(response.headers['content-type']);
   } catch (error: unknown) {
     if (error instanceof Error) {
       throw new Error(`Could not parse content type: "${error.message}"`);
@@ -103,7 +111,7 @@ export async function fetchOpenGraphHtml(url: string, userAgent: string, content
     let contentType: ParsedMediaType;
 
     try {
-      contentType = parseContentType(response.headers['content-type']);
+      contentType = parseResponseContentType(response.headers['content-type']);
     } catch (error: unknown) {
       if (error instanceof Error) {
         throw new Error(`Could not parse content type: "${error.message}"`);
