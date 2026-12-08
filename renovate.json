@@ -82,6 +82,8 @@
     },
     {
       "matchPackageNames": [
+        "@rspack/cli",
+        "@rspack/core",
         "@babel/core",
         "@babel/helper-string-parser",
         "@babel/plugin-proposal-class-properties",
@@ -91,14 +93,9 @@
         "@babel/preset-typescript",
         "@babel/register",
         "babel-core",
-        "babel-loader",
         "babel-plugin-istanbul",
-        "css-loader",
-        "style-loader",
         "ts-node",
-        "typescript",
-        "webpack",
-        "webpack-cli"
+        "typescript"
       ],
       "groupName": "desktop transpilation and bundling"
     },
