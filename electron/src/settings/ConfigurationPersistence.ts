@@ -53,11 +53,15 @@ class ConfigurationPersistence {
     return true;
   }
 
-  restore<T>(name: string, defaultValue?: T): T {
+  /* eslint-disable no-dupe-class-members -- TypeScript overload signatures share one implementation. */
+  restore<T>(name: string, defaultValue: T): T;
+  restore<T>(name: string, defaultValue?: T): T | undefined;
+  restore<T>(name: string, defaultValue?: T): T | undefined {
     this.logger.info(`Restoring "${name}"`);
     const value = global._ConfigurationPersistence[name];
     return typeof value !== 'undefined' ? value : defaultValue;
   }
+  /* eslint-enable no-dupe-class-members */
 
   persistToFile(): void {
     this.logger.info(
