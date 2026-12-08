@@ -31,8 +31,6 @@ import {URL} from 'url';
 const maxRedirects = 5;
 const redirectStatusCodes = new Set([301, 302, 303, 307, 308]);
 
-axios.defaults.adapter = require('axios/lib/adapters/http'); // always use Node.js adapter
-
 function getHostnameWithoutBrackets(hostname: string): string {
   if (hostname.startsWith('[') && hostname.endsWith(']')) {
     return hostname.slice(1, -1);
@@ -198,6 +196,7 @@ async function requestLinkPreviewWithRedirects<ResponseData extends LinkPreviewR
 
   for (let redirectCount = 0; ; redirectCount += 1) {
     const axiosRequestConfig: AxiosRequestConfig = {
+      adapter: 'http',
       headers: {
         'User-Agent': request.userAgent,
       },

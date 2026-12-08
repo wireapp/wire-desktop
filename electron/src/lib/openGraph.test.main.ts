@@ -75,13 +75,25 @@ describe('openGraph', () => {
     assert.strictEqual(result, defaultMessage);
   });
 
-  it('throws on missing content type', async () => {
+  it('throws on an empty content type', async () => {
     try {
       await contentLimitRequest('', []);
       assert.fail(`Request didn't throw`);
     } catch (error: unknown) {
       assert(error instanceof Error);
       assert.strictEqual(error.message.includes('Could not parse content type'), true);
+    }
+  });
+
+  it('throws when the content type header is missing', async () => {
+    nock(exampleUrl).get('/').reply(200, Buffer.from([]));
+
+    try {
+      await fetchOpenGraphHtml(exampleUrl, config.userAgent, 1e6);
+      assert.fail(`Request didn't throw`);
+    } catch (error: unknown) {
+      assert(error instanceof Error);
+      assert.strictEqual(error.message, 'Could not parse content type: "Content-Type header is missing"');
     }
   });
 
