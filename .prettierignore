@@ -1,6 +1,8 @@
 /config
 /wrap
 /temp
+/electron/dist
+/electron/renderer/dist
 /.github/issue_template.md
 /resources
 coverage
