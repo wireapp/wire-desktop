@@ -280,6 +280,18 @@ function reportWebappAVSVersion(): void {
 const _clearImmediate = clearImmediate;
 const _setImmediate = setImmediate;
 
+// The preload runs for each document, including the navigation from /auth/ to /.
+// Expose this before WebApp code starts so both documents use the same secret store schema.
+global.systemCrypto = {
+  decrypt: async (encrypted: Uint8Array): Promise<string> => {
+    return ipcRenderer.invoke(EVENT_TYPE.ACTION.DECRYPT, encrypted);
+  },
+  encrypt: (value: string): Promise<Uint8Array> => {
+    return ipcRenderer.invoke(EVENT_TYPE.ACTION.ENCRYPT, value);
+  },
+  version: 1,
+};
+
 process.once('loaded', () => {
   global.clearImmediate = _clearImmediate;
   if (process.isMainFrame) {
@@ -301,15 +313,6 @@ process.once('loaded', () => {
    */
   global.desktopCapturer = {
     getDesktopSources: opts => ipcRenderer.invoke(EVENT_TYPE.ACTION.GET_DESKTOP_SOURCES, opts),
-  };
-  global.systemCrypto = {
-    decrypt: async (encrypted: Uint8Array): Promise<string> => {
-      return ipcRenderer.invoke(EVENT_TYPE.ACTION.DECRYPT, encrypted);
-    },
-    encrypt: (value: string): Promise<Uint8Array> => {
-      return ipcRenderer.invoke(EVENT_TYPE.ACTION.ENCRYPT, value);
-    },
-    version: 1,
   };
   global.environment = EnvironmentUtil;
   // Read synchronously so the value is present at the exact point `desktopAppConfig` is assigned.
