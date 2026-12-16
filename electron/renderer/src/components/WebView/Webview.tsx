@@ -83,6 +83,7 @@ interface WebviewProps {
 
 const ON_IPC_MESSAGE = 'ipc-message';
 const ON_WEBVIEW_ERROR = 'did-fail-load';
+const ERR_ABORTED = -3;
 
 const Webview = (webviewProps: WebviewProps) => {
   const {
@@ -192,6 +193,10 @@ const Webview = (webviewProps: WebviewProps) => {
       return;
     }
     const listener = (error: DidFailLoadEvent) => {
+      if (error.errorCode === ERR_ABORTED) {
+        return;
+      }
+
       let expectedOrigin: string;
       let failedOrigin: string;
       try {
