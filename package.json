@@ -141,7 +141,7 @@
   "overrides": {
     "electron-packager": {
       "extract-zip": {
-        "yauzl": "3.3.1"
+        "yauzl": "3.4.0"
       }
     }
   },
