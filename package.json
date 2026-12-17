@@ -88,7 +88,7 @@
     "babel-jest": "29.7.0",
     "babel-plugin-istanbul": "6.1.1",
     "commander": "12.1.0",
-    "core-js": "3.49.0",
+    "core-js": "3.51.0",
     "cross-env": "7.0.3",
     "dotenv": "16.6.1",
     "electron": "43.9.1",
