@@ -8,8 +8,6 @@ node("macos") {
   def custom = params.CUSTOM
   def wireGov = params.WIRE_GOV
   def skipNotarization = params.containsKey('SKIP_NOTARIZATION') ? params.SKIP_NOTARIZATION : true  
-  def dependencyInstallNode = tool name: 'node-v26.14.0', type: 'nodejs'
-  def applicationBuildNodeVersion = '20.20.2'
   def privateAPIResult = ''
 
   def jenkinsbot_secret = ''
@@ -36,13 +34,12 @@ node("macos") {
   def (major, minor) = parseJson(wireJson).version.tokenize('.')
   def version = "${major}.${minor}.${env.BUILD_NUMBER}"
   def electronVersion = packageManifest.devDependencies.electron
-  def runtimeConfiguration = packageManifest.devEngines?.runtime
-  def runtimeVersion = runtimeConfiguration instanceof Map ? runtimeConfiguration.version : null
-  def declaredRuntimeVersions = runtimeVersion instanceof String ? runtimeVersion.trim().split(/\s*\|\|\s*/) : []
-  def applicationBuildNode = dependencyInstallNode
-  if (declaredRuntimeVersions.contains(applicationBuildNodeVersion)) {
-    applicationBuildNode = tool name: "node-v${applicationBuildNodeVersion}", type: 'nodejs'
+  def packageManager = packageManifest.packageManager
+  if (!(packageManager instanceof String) || !packageManager.startsWith('npm@')) {
+    error("Unsupported package manager declaration: ${packageManager}")
   }
+  def requiredNpmVersion = packageManager.substring('npm@'.length())
+  def applicationBuildNode = tool name: 'node-v20.20.2', type: 'nodejs'
   currentBuild.displayName = version
 
   stage('Build') {
@@ -50,14 +47,14 @@ node("macos") {
       withCredentials([string(credentialsId: 'MACOS_KEYCHAIN_PASSWORD', variable: 'MACOS_KEYCHAIN_PASSWORD')]) {
         sh 'security unlock-keychain -p \"$MACOS_KEYCHAIN_PASSWORD\" /Users/jenkins/Library/Keychains/login.keychain-db'
       }
-      withEnv(["PATH+NODE=${dependencyInstallNode}/bin"]) {
-        sh 'node -v'
-        sh 'npm -v'
-        sh 'npm clean-install'
-      }
       withEnv(["PATH+NODE=${applicationBuildNode}/bin"]) {
         sh 'node -v'
-        sh 'npm -v'
+        def installedNpmVersion = sh(script: 'npm -v', returnStdout: true).trim()
+        echo "npm ${installedNpmVersion}"
+        if (installedNpmVersion != requiredNpmVersion) {
+          error("Jenkins Node.js tool must provide npm ${requiredNpmVersion}; found npm ${installedNpmVersion}")
+        }
+        sh 'npm clean-install'
         if (production) {
           withCredentials([string(credentialsId: 'APPLE_EXPORT_COMPLIANCE_CODE', variable: 'APPLE_EXPORT_COMPLIANCE_CODE')]) {
             sh 'npm run build:macos'
