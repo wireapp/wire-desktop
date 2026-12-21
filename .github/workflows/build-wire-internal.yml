@@ -67,6 +67,15 @@ jobs:
       - name: Install dependencies
         run: npm clean-install
 
+      - name: Setup Node.js 20 for application build
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '20.20.2'
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+
       - name: Import signing certificate
         env:
           CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
