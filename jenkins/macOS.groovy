@@ -8,7 +8,8 @@ node("macos") {
   def custom = params.CUSTOM
   def wireGov = params.WIRE_GOV
   def skipNotarization = params.containsKey('SKIP_NOTARIZATION') ? params.SKIP_NOTARIZATION : true  
-  def NODE = tool name: 'node-v26.14.0', type: 'nodejs'
+  def dependencyInstallNode = tool name: 'node-v26.14.0', type: 'nodejs'
+  def applicationBuildNodeVersion = '20.20.2'
   def privateAPIResult = ''
 
   def jenkinsbot_secret = ''
@@ -31,10 +32,17 @@ node("macos") {
   }
 
   def wireJson = readFile('electron/wire.json')
-  def packageJson = readFile('package.json')
+  def packageManifest = parseJson(readFile('package.json'))
   def (major, minor) = parseJson(wireJson).version.tokenize('.')
   def version = "${major}.${minor}.${env.BUILD_NUMBER}"
-  def electronVersion = parseJson(packageJson).devDependencies.electron
+  def electronVersion = packageManifest.devDependencies.electron
+  def runtimeConfiguration = packageManifest.devEngines?.runtime
+  def runtimeVersion = runtimeConfiguration instanceof Map ? runtimeConfiguration.version : null
+  def declaredRuntimeVersions = runtimeVersion instanceof String ? runtimeVersion.trim().split(/\s*\|\|\s*/) : []
+  def applicationBuildNode = dependencyInstallNode
+  if (declaredRuntimeVersions.contains(applicationBuildNodeVersion)) {
+    applicationBuildNode = tool name: "node-v${applicationBuildNodeVersion}", type: 'nodejs'
+  }
   currentBuild.displayName = version
 
   stage('Build') {
@@ -42,10 +50,14 @@ node("macos") {
       withCredentials([string(credentialsId: 'MACOS_KEYCHAIN_PASSWORD', variable: 'MACOS_KEYCHAIN_PASSWORD')]) {
         sh 'security unlock-keychain -p \"$MACOS_KEYCHAIN_PASSWORD\" /Users/jenkins/Library/Keychains/login.keychain-db'
       }
-      withEnv(["PATH+NODE=${NODE}/bin"]) {
+      withEnv(["PATH+NODE=${dependencyInstallNode}/bin"]) {
         sh 'node -v'
         sh 'npm -v'
         sh 'npm clean-install'
+      }
+      withEnv(["PATH+NODE=${applicationBuildNode}/bin"]) {
+        sh 'node -v'
+        sh 'npm -v'
         if (production) {
           withCredentials([string(credentialsId: 'APPLE_EXPORT_COMPLIANCE_CODE', variable: 'APPLE_EXPORT_COMPLIANCE_CODE')]) {
             sh 'npm run build:macos'

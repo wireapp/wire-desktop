@@ -227,7 +227,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": ">=26.12.1 <27",
+      "version": ">=26.12.1 <27 || 20.20.2",
       "onFail": "error"
     },
     "packageManager": {
