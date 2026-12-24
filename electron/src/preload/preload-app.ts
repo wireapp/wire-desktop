@@ -93,6 +93,20 @@ const subscribeToMainProcessEvents = (): void => {
   ipcRenderer.on(EVENT_TYPE.EDIT.SELECT_ALL, () => getSelectedWebview()?.selectAll());
   ipcRenderer.on(EVENT_TYPE.EDIT.UNDO, () => getSelectedWebview()?.undo());
 
+  ipcRenderer.on(EVENT_TYPE.WRAPPER.GO_BACK, () => {
+    const selectedWebview = getSelectedWebview();
+    if (selectedWebview?.canGoBack()) {
+      selectedWebview.goBack();
+    }
+  });
+
+  ipcRenderer.on(EVENT_TYPE.WRAPPER.GO_FORWARD, () => {
+    const selectedWebview = getSelectedWebview();
+    if (selectedWebview?.canGoForward()) {
+      selectedWebview.goForward();
+    }
+  });
+
   ipcRenderer.on(EVENT_TYPE.WRAPPER.RELOAD, (): void => {
     const webviews = document.querySelectorAll<Electron.WebviewTag>('webview');
     webviews.forEach(webview => webview.reload());
