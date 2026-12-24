@@ -35,6 +35,8 @@
   "menuDownloadDebugLogs": "Fehlerbericht herunterladen",
   "menuEdit": "Bearbeiten",
   "menuFullScreen": "Vollbild",
+  "menuGoBack": "Zurück",
+  "menuGoForward": "Vor",
   "menuHelp": "Hilfe",
   "menuHideApp": "{brandName} ausblenden",
   "menuHideOthers": "Andere ausblenden",

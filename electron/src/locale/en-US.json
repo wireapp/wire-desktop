@@ -35,6 +35,8 @@
   "menuDownloadDebugLogs": "Download Debug Logs",
   "menuEdit": "Edit",
   "menuFullScreen": "Full Screen",
+  "menuGoBack": "Back",
+  "menuGoForward": "Forward",
   "menuHelp": "Help",
   "menuHideApp": "Hide {brandName}",
   "menuHideOthers": "Hide Others",

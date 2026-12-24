@@ -87,9 +87,17 @@ describe('system menu shortcuts', () => {
     if (EnvironmentUtil.platform.IS_MAC_OS) {
       assert.ok(actualAccelerators.includes('Command+Q'));
       assert.ok(actualAccelerators.includes('Command+,'));
+      assert.ok(actualAccelerators.includes('Command+['));
+      assert.ok(actualAccelerators.includes('Command+]'));
+      assert.strictEqual(actualAccelerators.includes('Alt+Left'), false);
+      assert.strictEqual(actualAccelerators.includes('Alt+Right'), false);
     } else {
       assert.ok(actualAccelerators.includes('Alt+F4'));
       assert.ok(actualAccelerators.includes('Ctrl+,'));
+      assert.ok(actualAccelerators.includes('Alt+Left'));
+      assert.ok(actualAccelerators.includes('Alt+Right'));
+      assert.strictEqual(actualAccelerators.includes('Command+['), false);
+      assert.strictEqual(actualAccelerators.includes('Command+]'), false);
     }
     assert.strictEqual(actualAccelerators.includes('Ctrl+Q'), false);
     assert.strictEqual(actualAccelerators.includes('Ctrl+Alt+M'), false);

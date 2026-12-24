@@ -242,6 +242,17 @@ const createWindowTemplate = (): MenuItemConstructorOptions => ({
         sendToWebContents(baseWindow, EVENT_TYPE.UI.SYSTEM_MENU, EVENT_TYPE.CONVERSATION.SHOW_PREVIOUS),
       label: locale.getText('menuPreviousConversation'),
     },
+    separatorTemplate,
+    {
+      accelerator: EnvironmentUtil.platform.IS_MAC_OS ? 'Command+[' : 'Alt+Left',
+      click: (_menuItem, baseWindow) => sendToWebContents(baseWindow, EVENT_TYPE.WRAPPER.GO_BACK),
+      label: locale.getText('menuGoBack'),
+    },
+    {
+      accelerator: EnvironmentUtil.platform.IS_MAC_OS ? 'Command+]' : 'Alt+Right',
+      click: (_menuItem, baseWindow) => sendToWebContents(baseWindow, EVENT_TYPE.WRAPPER.GO_FORWARD),
+      label: locale.getText('menuGoForward'),
+    },
   ],
 });
 
